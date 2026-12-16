@@ -1,0 +1,182 @@
+//! HTTP API: REST under /api, WebSocket at /api/ws, metrics at /metrics, UI everywhere else.
+
+mod rest;
+mod ws;
+
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+
+use axum::extract::{FromRequestParts, Request, State};
+use axum::http::request::Parts;
+use axum::http::{header, HeaderValue, StatusCode};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{delete, get, patch, post, put};
+use axum::{Json, Router};
+use serde_json::json;
+
+use crate::auth::{User, SESSION_COOKIE};
+use crate::services::ServiceError;
+use crate::App;
+
+pub type AppState = Arc<App>;
+
+/// JSON error response: `{"error": "..."}`.
+#[derive(Debug)]
+pub struct ApiError(pub StatusCode, pub String);
+
+impl ApiError {
+    pub fn bad_request(m: impl Into<String>) -> Self {
+        Self(StatusCode::BAD_REQUEST, m.into())
+    }
+    pub fn not_found(m: impl Into<String>) -> Self {
+        Self(StatusCode::NOT_FOUND, m.into())
+    }
+    pub fn forbidden() -> Self {
+        Self(StatusCode::FORBIDDEN, "admin only".into())
+    }
+    pub fn unauthorized() -> Self {
+        Self(StatusCode::UNAUTHORIZED, "not signed in".into())
+    }
+}
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        (self.0, Json(json!({ "error": self.1 }))).into_response()
+    }
+}
+
+impl From<anyhow::Error> for ApiError {
+    fn from(e: anyhow::Error) -> Self {
+        if e.downcast_ref::<sqlx::Error>().is_some() {
+            tracing::error!(error = %e, "database error");
+            Self(StatusCode::INTERNAL_SERVER_ERROR, "internal error".into())
+        } else {
+            Self::bad_request(e.to_string())
+        }
+    }
+}
+
+impl From<ServiceError> for ApiError {
+    fn from(e: ServiceError) -> Self {
+        let code = match e {
+            ServiceError::UnknownEntity(_) => StatusCode::NOT_FOUND,
+            ServiceError::Offline(_) => StatusCode::SERVICE_UNAVAILABLE,
+            ServiceError::Timeout(_) => StatusCode::GATEWAY_TIMEOUT,
+            ServiceError::Failed(_) => StatusCode::BAD_GATEWAY,
+            _ => StatusCode::BAD_REQUEST,
+        };
+        Self(code, e.to_string())
+    }
+}
+
+pub type ApiResult<T> = Result<T, ApiError>;
+
+/// Find the caller's credential: `Authorization: Bearer <token>` or the session cookie.
+pub fn credential(parts: &Parts) -> Option<String> {
+    if let Some(v) = parts.headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()) {
+        if let Some(t) = v.strip_prefix("Bearer ") {
+            return Some(t.trim().to_string());
+        }
+    }
+    session_cookie(&parts.headers)
+}
+
+pub fn session_cookie(headers: &axum::http::HeaderMap) -> Option<String> {
+    headers
+        .get_all(header::COOKIE)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(';'))
+        .find_map(|c| c.trim().strip_prefix(SESSION_COOKIE).and_then(|r| r.strip_prefix('=')))
+        .map(str::to_string)
+}
+
+/// Extractor for an authenticated user.
+pub struct CurrentUser(pub User);
+
+impl FromRequestParts<AppState> for CurrentUser {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, app: &AppState) -> Result<Self, Self::Rejection> {
+        let token = credential(parts).ok_or_else(ApiError::unauthorized)?;
+        match app.auth.authenticate(&token).await? {
+            Some(u) => Ok(CurrentUser(u)),
+            None => Err(ApiError::unauthorized()),
+        }
+    }
+}
+
+/// Extractor that additionally requires an admin.
+pub struct Admin(pub User);
+
+impl FromRequestParts<AppState> for Admin {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, app: &AppState) -> Result<Self, Self::Rejection> {
+        let CurrentUser(u) = CurrentUser::from_request_parts(parts, app).await?;
+        if u.is_admin {
+            Ok(Admin(u))
+        } else {
+            Err(ApiError::forbidden())
+        }
+    }
+}
+
+async fn count_and_harden(State(app): State<AppState>, req: Request, next: Next) -> Response {
+    app.metrics.http_requests.fetch_add(1, Ordering::Relaxed);
+    let is_api = req.uri().path().starts_with("/api/");
+    let mut res = next.run(req).await;
+    let h = res.headers_mut();
+    h.insert("x-frame-options", HeaderValue::from_static("SAMEORIGIN"));
+    if is_api {
+        h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    }
+    res
+}
+
+pub const OPENAPI: &str = include_str!("../../../docs/openapi.json");
+
+pub fn router(app: AppState) -> Router {
+    let api = Router::new()
+        .route("/health", get(rest::health))
+        .route("/openapi.json", get(|| async { ([(header::CONTENT_TYPE, "application/json")], OPENAPI) }))
+        .route("/onboarding", get(rest::onboarding_status))
+        .route("/onboarding/user", post(rest::onboarding_user))
+        .route("/onboarding/complete", post(rest::onboarding_complete))
+        .route("/auth/login", post(rest::login))
+        .route("/auth/logout", post(rest::logout))
+        .route("/auth/me", get(rest::me))
+        .route("/auth/password", post(rest::change_password))
+        .route("/auth/tokens", get(rest::list_tokens).post(rest::create_token))
+        .route("/auth/tokens/{id}", delete(rest::delete_token))
+        .route("/users", get(rest::list_users).post(rest::create_user))
+        .route("/config", get(rest::get_config))
+        .route("/config/location", put(rest::set_location))
+        .route("/bootstrap", get(rest::bootstrap))
+        .route("/states", get(rest::list_states))
+        .route("/states/{id}", get(rest::get_state))
+        .route("/entities", get(rest::list_entities))
+        .route("/entities/{id}", get(rest::get_entity).patch(rest::update_entity).delete(rest::delete_entity))
+        .route("/devices", get(rest::list_devices))
+        .route("/devices/{id}", patch(rest::update_device).delete(rest::delete_device))
+        .route("/areas", get(rest::list_areas).post(rest::create_area))
+        .route("/areas/{id}", put(rest::update_area).delete(rest::delete_area))
+        .route("/floors", get(rest::list_floors).post(rest::create_floor))
+        .route("/floors/{id}", put(rest::update_floor).delete(rest::delete_floor))
+        .route("/services", get(rest::list_services))
+        .route("/services/{domain}/{service}", post(rest::call_service))
+        .route("/history/{id}", get(rest::history))
+        .route("/ws", get(ws::upgrade))
+        .fallback(|| async { ApiError::not_found("no such endpoint") });
+
+    let dev_dir = app.config.web_dir.clone();
+    Router::new()
+        .nest("/api", api)
+        .route("/metrics", get(|State(app): State<AppState>| async move {
+            ([(header::CONTENT_TYPE, "text/plain; version=0.0.4")], crate::metrics::render(&app))
+        }))
+        .fallback(move |uri, headers| crate::web::serve(dev_dir.clone(), uri, headers))
+        .layer(middleware::from_fn_with_state(app.clone(), count_and_harden))
+        .with_state(app)
+}

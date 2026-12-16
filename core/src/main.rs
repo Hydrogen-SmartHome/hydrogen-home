@@ -1,3 +1,86 @@
-fn main() {
-    println!("hydrogen {}", env!("CARGO_PKG_VERSION"));
+use std::net::SocketAddr;
+use std::time::Instant;
+
+use anyhow::{Context, Result};
+use hydrogen_core::{api, config, db, App, Config};
+use tracing_subscriber::EnvFilter;
+
+fn main() -> Result<()> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.first().map(String::as_str) {
+        Some("-h" | "--help") => {
+            print!("{}", config::USAGE);
+            return Ok(());
+        }
+        Some("-V" | "--version") => {
+            println!("hydrogen {}", env!("CARGO_PKG_VERSION"));
+            return Ok(());
+        }
+        _ => {}
+    }
+    let config = Config::from_args(args)?;
+    init_logging(config.log_json);
+
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(config.worker_threads)
+        .max_blocking_threads(4)
+        .thread_stack_size(512 * 1024)
+        .enable_all()
+        .build()?;
+    rt.block_on(run(config))
+}
+
+fn init_logging(json: bool) {
+    let filter = EnvFilter::try_from_env("H2_LOG").unwrap_or_else(|_| EnvFilter::new("info,sqlx=warn"));
+    let b = tracing_subscriber::fmt().with_env_filter(filter).with_target(false);
+    if json {
+        b.json().init();
+    } else {
+        b.init();
+    }
+}
+
+async fn run(config: Config) -> Result<()> {
+    let t0 = Instant::now();
+    std::fs::create_dir_all(&config.data_dir).with_context(|| format!("creating {}", config.data_dir.display()))?;
+    let db = db::open(&config.db_path()).await.context("opening database")?;
+    let bind = config.bind;
+    let app = App::new(config, db).await?;
+    app.start().await?;
+
+    let listener = tokio::net::TcpListener::bind(bind).await.with_context(|| format!("binding {bind}"))?;
+    tracing::info!(
+        addr = %bind,
+        entities = app.registry.entities().len(),
+        startup_ms = t0.elapsed().as_millis() as u64,
+        "hydrogen {} ready",
+        env!("CARGO_PKG_VERSION")
+    );
+
+    let shutdown_app = app.clone();
+    axum::serve(listener, api::router(app.clone()).into_make_service_with_connect_info::<SocketAddr>())
+        .with_graceful_shutdown(async move {
+            shutdown_signal().await;
+            tracing::info!("shutting down");
+            shutdown_app.shutdown.trigger();
+        })
+        .await?;
+    // Give background tasks a moment to flush.
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    app.db.close().await;
+    Ok(())
+}
+
+async fn shutdown_signal() {
+    let ctrl_c = tokio::signal::ctrl_c();
+    #[cfg(unix)]
+    {
+        let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("signal handler");
+        tokio::select! {
+            _ = ctrl_c => {}
+            _ = term.recv() => {}
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = ctrl_c.await;
 }

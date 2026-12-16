@@ -1,0 +1,2131 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Hydrogen API",
+  "version": "0.1.0",
+  "description": "Everything the Hydrogen UI does goes through this API. Authenticate with the h2_session cookie (from /api/auth/login) or `Authorization: Bearer h2_...` API tokens."
+ },
+ "servers": [
+  {
+   "url": "/"
+  }
+ ],
+ "security": [
+  {
+   "session": []
+  },
+  {
+   "bearer": []
+  }
+ ],
+ "components": {
+  "securitySchemes": {
+   "session": {
+    "type": "apiKey",
+    "in": "cookie",
+    "name": "h2_session"
+   },
+   "bearer": {
+    "type": "http",
+    "scheme": "bearer"
+   }
+  },
+  "schemas": {
+   "Error": {
+    "type": "object",
+    "properties": {
+     "error": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "error"
+    ]
+   },
+   "User": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "username": {
+      "type": "string"
+     },
+     "display_name": {
+      "type": "string"
+     },
+     "is_admin": {
+      "type": "boolean"
+     }
+    }
+   },
+   "ApiToken": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "integer"
+     },
+     "last_used_at": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     }
+    }
+   },
+   "Location": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "latitude": {
+      "type": "number"
+     },
+     "longitude": {
+      "type": "number"
+     },
+     "elevation": {
+      "type": "number"
+     },
+     "timezone": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "unit_system": {
+      "enum": [
+       "metric",
+       "imperial"
+      ]
+     }
+    },
+    "required": [
+     "name",
+     "latitude",
+     "longitude"
+    ]
+   },
+   "Floor": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "icon": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   },
+   "FloorInput": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "icon": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "name"
+    ]
+   },
+   "Area": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "floor_id": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "icon": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "sort": {
+      "type": "integer"
+     }
+    }
+   },
+   "AreaInput": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "floor_id": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "icon": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "sort": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name"
+    ]
+   },
+   "Device": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "integration": {
+      "type": "string"
+     },
+     "unique_id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "manufacturer": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "model": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "sw_version": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "area_id": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "created_at": {
+      "type": "integer"
+     }
+    }
+   },
+   "EntityKind": {
+    "enum": [
+     "light",
+     "switch",
+     "sensor",
+     "binary_sensor",
+     "climate",
+     "cover",
+     "lock",
+     "media_player",
+     "camera"
+    ]
+   },
+   "Entity": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "integration": {
+      "type": "string"
+     },
+     "unique_id": {
+      "type": "string"
+     },
+     "device_id": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "area_id": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Explicit area"
+     },
+     "area": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Effective area: own, else the device's"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/EntityKind"
+     },
+     "name": {
+      "type": "string"
+     },
+     "icon": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "device_class": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "unit": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "capabilities": {
+      "type": "object",
+      "description": "Kind-specific features, see docs/protocol.md"
+     },
+     "hidden": {
+      "type": "boolean"
+     },
+     "created_at": {
+      "type": "integer"
+     }
+    }
+   },
+   "EntityPatch": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "area_id": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "icon": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "hidden": {
+      "type": "boolean"
+     }
+    }
+   },
+   "DevicePatch": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "area_id": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   },
+   "State": {
+    "type": "object",
+    "properties": {
+     "v": {
+      "description": "State value (string, number or null)"
+     },
+     "a": {
+      "type": "object",
+      "description": "Attributes"
+     },
+     "c": {
+      "type": "integer",
+      "description": "last_changed, unix ms"
+     },
+     "u": {
+      "type": "integer",
+      "description": "last_updated, unix ms"
+     }
+    }
+   },
+   "StateDiff": {
+    "type": "object",
+    "properties": {
+     "v": {},
+     "a": {
+      "type": "object",
+      "description": "Changed or added attributes"
+     },
+     "r": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "c": {
+      "type": "integer"
+     },
+     "u": {
+      "type": "integer"
+     }
+    },
+    "description": "Wire diff. Missing keys are unchanged; `r` lists removed attribute keys."
+   },
+   "Target": {
+    "type": "object",
+    "properties": {
+     "entity_id": {
+      "oneOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      ]
+     },
+     "area_id": {
+      "oneOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      ]
+     }
+    }
+   },
+   "ServiceCall": {
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/Target"
+     },
+     {
+      "type": "object",
+      "properties": {
+       "data": {
+        "type": "object",
+        "description": "Service data, e.g. {\"brightness_pct\": 60}"
+       }
+      }
+     }
+    ]
+   },
+   "CallResult": {
+    "type": "object",
+    "properties": {
+     "entity_id": {
+      "type": "string"
+     },
+     "ok": {
+      "type": "boolean"
+     },
+     "error": {
+      "type": "string"
+     }
+    }
+   },
+   "Series": {
+    "type": "object",
+    "properties": {
+     "entity_id": {
+      "type": "string"
+     },
+     "resolution": {
+      "enum": [
+       "raw",
+       "5m",
+       "1h"
+      ]
+     },
+     "points": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "items": {}
+      },
+      "description": "raw: [ts, value]; 5m/1h: [ts, mean, min, max, last]"
+     }
+    }
+   }
+  }
+ },
+ "paths": {
+  "/api/health": {
+   "get": {
+    "summary": "Liveness and version",
+    "tags": [
+     "system"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean"
+          },
+          "version": {
+           "type": "string"
+          },
+          "uptime_s": {
+           "type": "integer"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/openapi.json": {
+   "get": {
+    "summary": "This document",
+    "tags": [
+     "system"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
+  "/metrics": {
+   "get": {
+    "summary": "Prometheus metrics",
+    "tags": [
+     "system"
+    ],
+    "responses": {
+     "200": {
+      "description": "text/plain exposition format"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/onboarding": {
+   "get": {
+    "summary": "Onboarding progress",
+    "tags": [
+     "onboarding"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "user_created": {
+           "type": "boolean"
+          },
+          "location_set": {
+           "type": "boolean"
+          },
+          "done": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/onboarding/user": {
+   "post": {
+    "summary": "Create the first admin user",
+    "tags": [
+     "onboarding"
+    ],
+    "responses": {
+     "201": {
+      "description": "Created; sets the session cookie",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "user": {
+           "$ref": "#/components/schemas/User"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "username": {
+          "type": "string"
+         },
+         "password": {
+          "type": "string"
+         },
+         "display_name": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "username",
+         "password"
+        ]
+       }
+      }
+     }
+    },
+    "security": [],
+    "description": "Only allowed while no users exist (409 otherwise)."
+   }
+  },
+  "/api/onboarding/complete": {
+   "post": {
+    "summary": "Mark onboarding finished",
+    "tags": [
+     "onboarding"
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/auth/login": {
+   "post": {
+    "summary": "Sign in",
+    "tags": [
+     "auth"
+    ],
+    "responses": {
+     "200": {
+      "description": "Signed in; sets the h2_session cookie",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "user": {
+           "$ref": "#/components/schemas/User"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "username": {
+          "type": "string"
+         },
+         "password": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "username",
+         "password"
+        ]
+       }
+      }
+     }
+    },
+    "security": [],
+    "description": "Rate limited per client: 10 failures per 5 minutes."
+   }
+  },
+  "/api/auth/logout": {
+   "post": {
+    "summary": "Sign out",
+    "tags": [
+     "auth"
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/auth/me": {
+   "get": {
+    "summary": "Current user",
+    "tags": [
+     "auth"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/User"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/auth/password": {
+   "post": {
+    "summary": "Change password (signs out other sessions)",
+    "tags": [
+     "auth"
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "current": {
+          "type": "string"
+         },
+         "new": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "current",
+         "new"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/auth/tokens": {
+   "get": {
+    "summary": "List API tokens",
+    "tags": [
+     "auth"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ApiToken"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "summary": "Create a long-lived API token",
+    "tags": [
+     "auth"
+    ],
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "token": {
+           "type": "string",
+           "description": "Shown once"
+          },
+          "meta": {
+           "$ref": "#/components/schemas/ApiToken"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "name"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/auth/tokens/{id}": {
+   "delete": {
+    "summary": "Revoke an API token",
+    "tags": [
+     "auth"
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/users": {
+   "get": {
+    "summary": "List users (admin)",
+    "tags": [
+     "auth"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/User"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "summary": "Create a user (admin)",
+    "tags": [
+     "auth"
+    ],
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/User"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "username": {
+          "type": "string"
+         },
+         "password": {
+          "type": "string"
+         },
+         "display_name": {
+          "type": "string"
+         },
+         "is_admin": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "username",
+         "password"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/config": {
+   "get": {
+    "summary": "Instance configuration",
+    "tags": [
+     "config"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "location": {
+           "oneOf": [
+            {
+             "$ref": "#/components/schemas/Location"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "onboarded": {
+           "type": "boolean"
+          },
+          "version": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/config/location": {
+   "put": {
+    "summary": "Set home location (admin)",
+    "tags": [
+     "config"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Location"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Location"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/bootstrap": {
+   "get": {
+    "summary": "Everything the UI needs on load",
+    "tags": [
+     "registry"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "user": {
+           "$ref": "#/components/schemas/User"
+          },
+          "config": {
+           "type": "object"
+          },
+          "floors": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Floor"
+           }
+          },
+          "areas": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Area"
+           }
+          },
+          "devices": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Device"
+           }
+          },
+          "entities": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Entity"
+           }
+          },
+          "states": {
+           "type": "object",
+           "additionalProperties": {
+            "$ref": "#/components/schemas/State"
+           }
+          },
+          "services": {
+           "type": "object",
+           "additionalProperties": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/states": {
+   "get": {
+    "summary": "All current states",
+    "tags": [
+     "state"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "$ref": "#/components/schemas/State"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/states/{id}": {
+   "get": {
+    "summary": "One entity's state",
+    "tags": [
+     "state"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/State"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/entities": {
+   "get": {
+    "summary": "List entities",
+    "tags": [
+     "registry"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Entity"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/entities/{id}": {
+   "get": {
+    "summary": "Get an entity",
+    "tags": [
+     "registry"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Entity"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   },
+   "patch": {
+    "summary": "Rename, move, hide an entity (admin)",
+    "tags": [
+     "registry"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Entity"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EntityPatch"
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   },
+   "delete": {
+    "summary": "Remove an entity (admin)",
+    "tags": [
+     "registry"
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/devices": {
+   "get": {
+    "summary": "List devices",
+    "tags": [
+     "registry"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Device"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/devices/{id}": {
+   "patch": {
+    "summary": "Rename or move a device (admin)",
+    "tags": [
+     "registry"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Device"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DevicePatch"
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   },
+   "delete": {
+    "summary": "Remove a device and its entities (admin)",
+    "tags": [
+     "registry"
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/areas": {
+   "get": {
+    "summary": "List areas (rooms)",
+    "tags": [
+     "registry"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Area"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "summary": "Create an area (admin)",
+    "tags": [
+     "registry"
+    ],
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Area"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AreaInput"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/areas/{id}": {
+   "put": {
+    "summary": "Update an area (admin)",
+    "tags": [
+     "registry"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Area"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AreaInput"
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   },
+   "delete": {
+    "summary": "Delete an area (admin)",
+    "tags": [
+     "registry"
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/floors": {
+   "get": {
+    "summary": "List floors",
+    "tags": [
+     "registry"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Floor"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "summary": "Create a floor (admin)",
+    "tags": [
+     "registry"
+    ],
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Floor"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FloorInput"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/floors/{id}": {
+   "put": {
+    "summary": "Update a floor (admin)",
+    "tags": [
+     "registry"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Floor"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FloorInput"
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   },
+   "delete": {
+    "summary": "Delete a floor (admin)",
+    "tags": [
+     "registry"
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/services": {
+   "get": {
+    "summary": "Services per entity kind",
+    "tags": [
+     "services"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/services/{domain}/{service}": {
+   "post": {
+    "summary": "Call a service",
+    "tags": [
+     "services"
+    ],
+    "responses": {
+     "200": {
+      "description": "All targets succeeded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "results": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/CallResult"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "207": {
+      "description": "Some targets failed",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "results": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/CallResult"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ServiceCall"
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "domain",
+      "in": "path",
+      "required": true,
+      "description": "Entity kind, e.g. light",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "service",
+      "in": "path",
+      "required": true,
+      "description": "e.g. turn_on, toggle, set_position",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "description": "Waits for the integration to acknowledge each command (5 s timeout). `toggle` is resolved by the core from current state. Light data accepts brightness (0-255), brightness_pct, color_temp_k, hs [h, s], transition (s)."
+   }
+  },
+  "/api/history/{id}": {
+   "get": {
+    "summary": "Entity history",
+    "tags": [
+     "history"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Series"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "start",
+      "in": "query",
+      "required": false,
+      "description": "Unix ms, default 24 h before end",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "end",
+      "in": "query",
+      "required": false,
+      "description": "Unix ms, default now",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "resolution",
+      "in": "query",
+      "required": false,
+      "description": "Force raw, 5m or 1h; default picks by age of start",
+      "schema": {
+       "enum": [
+        "raw",
+        "5m",
+        "1h"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  "/api/ws": {
+   "get": {
+    "summary": "WebSocket: state diffs and service calls",
+    "tags": [
+     "state"
+    ],
+    "responses": {
+     "101": {
+      "description": "Switching protocols"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "description": "See docs/websocket.md. Server sends hello, a snapshot, then coalesced diffs every 50 ms as {\"t\":\"s\",\"d\":{id: StateDiff|null}}."
+   }
+  }
+ }
+}
