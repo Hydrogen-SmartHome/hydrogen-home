@@ -953,6 +953,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "h2-lan"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "h2-mqtt-discovery",
+ "hydrogen-sdk",
+ "serde_json",
+ "socket2 0.6.7",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "h2-mqtt-discovery"
 version = "0.1.0"
 dependencies = [
@@ -1145,6 +1159,7 @@ dependencies = [
  "futures-util",
  "getrandom 0.2.17",
  "h2-example",
+ "h2-lan",
  "h2-mqtt-discovery",
  "http-body-util",
  "hydrogen-sdk",

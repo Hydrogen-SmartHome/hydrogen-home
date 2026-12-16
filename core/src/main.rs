@@ -65,8 +65,9 @@ fn run_integration(name: &str) -> Result<()> {
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
     match name {
         h2_mqtt_discovery::NAME => rt.block_on(h2_mqtt_discovery::run(h2_mqtt_discovery::Settings::from_env())),
+        h2_lan::NAME => rt.block_on(h2_lan::run(h2_lan::Settings::from_env())),
         h2_example::NAME => rt.block_on(h2_example::run(hydrogen_sdk::Options::from_env(h2_example::NAME))),
-        other => anyhow::bail!("unknown integration {other:?}; bundled: {}, {}", h2_mqtt_discovery::NAME, h2_example::NAME),
+        other => anyhow::bail!("unknown integration {other:?}; bundled: {}, {}, {}", h2_mqtt_discovery::NAME, h2_lan::NAME, h2_example::NAME),
     }
 }
 

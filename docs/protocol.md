@@ -108,3 +108,30 @@ topics, availability topics and common value templates. Supported components: li
 (JSON and default schema), switch, sensor, binary_sensor, cover, lock, climate.
 Set `H2_DISCOVERY_PREFIX` to change the prefix, and `H2_DISCOVERY_HOST`/`PORT`/`USER`/`PASSWORD`
 when the devices use a different broker than Hydrogen.
+
+## LAN discovery
+
+The bundled `lan` integration (`--integration lan`) finds devices with an open local API
+and controls them directly. It needs no cloud accounts and no pairing. It browses mDNS on start, again
+after 30 s, then every 5 minutes, and polls each device every 10 s.
+
+| Device | Found via | Entities |
+|--------|-----------|----------|
+| Shelly Gen1 | `_http._tcp` (instance `shelly…`) | relays, dimmers and RGBW/bulbs, rollers, power meters |
+| Shelly Gen2+ (Plus, Pro, Gen3) | `_shelly._tcp` | switches, lights, RGB/RGBW/CCT, covers, power, temperature, humidity |
+| WLED | `_wled._tcp` | one colour light |
+| Elgato Key Light, Ring Light, Light Strip | `_elg._tcp` | one light (colour temperature or colour) |
+
+Devices keep their id when their IP address changes. After three failed polls in a row their
+entities turn `unavailable` until the device answers again. Password-protected Shellys
+are skipped with a warning.
+
+| Variable | Default | |
+|----------|---------|---|
+| `H2_LAN_HOSTS` | | Comma-separated `host[:port]` to probe directly, for networks mDNS can't reach |
+| `H2_LAN_MDNS` | on | `0` to only use `H2_LAN_HOSTS` |
+| `H2_LAN_POLL_SECS` | 10 | |
+| `H2_LAN_SCAN_SECS` | 300 | |
+
+mDNS stays on the local network segment. In Docker use `--network host`. On macOS, the
+first scan needs the binary to be allowed under Privacy & Security > Local Network.

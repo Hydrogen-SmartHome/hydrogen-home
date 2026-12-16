@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["core", "sdk/rust", "integrations/*"]
+# Listed explicitly: integrations/ also holds Node and Python bridges.
+members = ["core", "sdk/rust", "integrations/example", "integrations/mqtt-discovery", "integrations/lan"]
 default-members = ["core"]
 
 [workspace.package]

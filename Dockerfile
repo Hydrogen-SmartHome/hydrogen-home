@@ -1,6 +1,7 @@
 # Hydrogen: one small image with the core, the web UI and the bundled integrations.
 #   docker build -t hydrogen .
 #   docker run -d --name hydrogen -p 8123:8123 -p 1883:1883 -v hydrogen:/data --restart unless-stopped hydrogen
+# For network device discovery (mDNS) use --network host instead of -p.
 # Multi-arch (Raspberry Pi 4 / Zero 2 W):
 #   docker buildx build --platform linux/amd64,linux/arm64,linux/arm/v7 -t hydrogen .
 
@@ -32,4 +33,4 @@ VOLUME /data
 EXPOSE 8123 1883
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD ["/usr/local/bin/hydrogen", "healthcheck"]
 ENTRYPOINT ["/usr/local/bin/hydrogen"]
-CMD ["--integration", "mqtt-discovery"]
+CMD ["--integration", "mqtt-discovery", "--integration", "lan"]

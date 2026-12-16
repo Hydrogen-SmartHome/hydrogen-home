@@ -12,6 +12,7 @@ sdk/rust/                 Rust SDK for integrations
 sdk/python/               Python SDK for integrations (no dependency on the core)
 integrations/example/     tiny reference integration (a virtual lamp + sensor)
 integrations/mqtt-discovery/  Zigbee2MQTT / Tasmota / ESPHome discovery bridge
+integrations/lan/         finds Shelly, WLED and Elgato devices on the local network
 web/                      SvelteKit frontend, compiled and embedded into the binary
 docs/                     protocol and API docs
 ```
@@ -22,8 +23,8 @@ docs/                     protocol and API docs
 # build the frontend once (Node is only needed at build time)
 cd web && pnpm install && pnpm build && cd ..
 
-# run, with the Zigbee2MQTT/Tasmota/ESPHome bridge
-cargo run --release -- --data ./data --integration mqtt-discovery
+# run, with the Zigbee2MQTT/Tasmota/ESPHome bridge and local network discovery
+cargo run --release -- --data ./data --integration mqtt-discovery --integration lan
 # open http://localhost:8123
 
 # or try it with a virtual home
@@ -39,6 +40,10 @@ in `data/mqtt_users.json` (see [protocol](docs/protocol.md#broker-access)).
 docker build -t hydrogen .
 docker run -d --name hydrogen -p 8123:8123 -p 1883:1883 -v hydrogen:/data --restart unless-stopped hydrogen
 ```
+
+The image runs `mqtt-discovery` and `lan` by default. Device discovery uses mDNS, which doesn't cross
+Docker's bridge network: run with `--network host` (and drop the `-p` flags), or list device addresses
+in `H2_LAN_HOSTS` (see [LAN discovery](docs/protocol.md#lan-discovery)).
 
 Multi-arch for Raspberry Pi: `docker buildx build --platform linux/amd64,linux/arm64,linux/arm/v7 -t hydrogen .`
 

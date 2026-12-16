@@ -1,0 +1,19 @@
+[package]
+name = "h2-lan"
+description = "Finds Shelly, WLED and Elgato devices on the local network and controls them over their local APIs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "h2_lan"
+
+[dependencies]
+hydrogen-sdk = { path = "../../sdk/rust" }
+h2-mqtt-discovery = { path = "../mqtt-discovery" }
+tokio = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+anyhow = { workspace = true }
+socket2 = { version = "0.6", features = ["all"] }
