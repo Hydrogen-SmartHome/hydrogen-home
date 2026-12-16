@@ -6,3 +6,7 @@ web/.svelte-kit
 web/test-results
 .git
 .claude
+
+.venv
+**/.env
+**/pairing

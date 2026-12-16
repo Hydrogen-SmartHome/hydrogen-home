@@ -17,6 +17,7 @@ FROM rust:1-bookworm AS core
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY core core
+COPY marketplace/catalog.json marketplace/catalog.json
 COPY sdk sdk
 COPY integrations integrations
 COPY docs/openapi.json docs/openapi.json

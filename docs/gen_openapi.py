@@ -24,6 +24,7 @@ S = {"type": "string"}; I = {"type": "integer"}; N = {"type": "number"}; B = {"t
 NS = {"type": ["string", "null"]}
 
 schemas = {
+ "Addon": obj({"id": S, "name": S, "description": S, "enabled": B, "status": S}),
  "Error": obj({"error": S}, ["error"]),
  "User": obj({"id": I, "username": S, "display_name": S, "is_admin": B}),
  "ApiToken": obj({"id": I, "name": S, "created_at": I, "last_used_at": {"type": ["integer", "null"]}}),
@@ -62,6 +63,10 @@ schemas = {
 }
 
 paths = {
+ "/api/marketplace": {"get": op("Browse the add-on marketplace (admin)", "system", ok(obj({"source": S, "digest": S, "items": arr(obj({"id": S, "name": S, "description": S, "version": S, "command": S, "args": arr(S)}))})))},
+ "/api/marketplace/{id}": {"post": op("Install a disabled add-on (admin)", "system", ok(arr(R("Addon"))), body(obj({"digest": S}, ["digest"])), ID)},
+ "/api/addons": {"get": op("List local add-ons (admin)", "system", ok(arr(R("Addon"))))},
+ "/api/addons/{id}": {"put": op("Enable or disable an add-on (admin)", "system", ok(arr(R("Addon"))), body(obj({"enabled": B}, ["enabled"])), ID)},
  "/api/health": {"get": op("Liveness and version", "system", ok(obj({"ok": B, "version": S, "uptime_s": I})), public=True)},
  "/api/openapi.json": {"get": op("This document", "system", ok({"type": "object"}), public=True)},
  "/metrics": {"get": op("Prometheus metrics", "system", {"200": {"description": "text/plain exposition format"}}, public=True)},

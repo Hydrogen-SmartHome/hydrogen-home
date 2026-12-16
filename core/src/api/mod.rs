@@ -140,6 +140,10 @@ pub const OPENAPI: &str = include_str!("../../../docs/openapi.json");
 
 pub fn router(app: AppState) -> Router {
     let api = Router::new()
+        .route("/marketplace", get(crate::addons::marketplace::catalog))
+        .route("/marketplace/{id}", post(crate::addons::marketplace::install))
+        .route("/addons", get(crate::addons::list))
+        .route("/addons/{id}", put(crate::addons::toggle))
         .route("/health", get(rest::health))
         .route("/openapi.json", get(|| async { ([(header::CONTENT_TYPE, "application/json")], OPENAPI) }))
         .route("/onboarding", get(rest::onboarding_status))

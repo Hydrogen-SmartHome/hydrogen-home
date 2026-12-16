@@ -224,3 +224,19 @@ fn openapi_documents_every_route() {
     }
     assert!(missing.is_empty(), "routes missing from docs/openapi.json: {missing:?}");
 }
+
+#[tokio::test]
+async fn marketplace_requires_admin_and_current_catalog() {
+    let app = app(false).await;
+    assert_eq!(req(&app, "GET", "/api/marketplace", None, None).await.status, StatusCode::UNAUTHORIZED);
+    if std::env::var_os("H2_MARKETPLACE_REPO").is_some() {
+        return;
+    }
+    let cookie = onboard(&app).await;
+    let catalog = req(&app, "GET", "/api/marketplace", Some(&cookie), None).await;
+    assert_eq!(catalog.status, StatusCode::OK);
+    assert!(catalog.body["items"].as_array().unwrap().iter().any(|i| i["id"] == "uptime"));
+    let stale = req(&app, "POST", "/api/marketplace/uptime", Some(&cookie), Some(json!({"digest": "stale"}))).await;
+    assert_eq!(stale.status, StatusCode::BAD_REQUEST);
+    app.shutdown.trigger();
+}

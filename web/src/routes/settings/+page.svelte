@@ -5,6 +5,8 @@
 	import { getTheme, setTheme, type Theme } from '$lib/ui.svelte';
 	import { toast } from '$lib/toast.svelte';
 	import { areaIcon, relativeTime } from '$lib/format';
+	import { brandIcon } from '$lib/brands';
+	import Marketplace from '$lib/components/Marketplace.svelte';
 	import Addons from '$lib/components/Addons.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 
@@ -182,7 +184,9 @@
 		</div>
 		<ul class="mt-3 divide-y divide-line">
 			{#each devices as d (d.id)}
+				{@const brand = brandIcon(d.manufacturer, d.integration, d.model, d.name)}
 				<li class="flex flex-wrap items-center gap-3 py-3">
+					{#if brand}<Icon name={brand} size={22} />{/if}
 					<div class="min-w-0 flex-1">
 						{#if admin}
 							<input
@@ -214,6 +218,7 @@
 	</section>
 
 	{#if admin}
+		<Marketplace />
 		<Addons />
 		<section class="rounded-[24px] bg-surface p-5 shadow-card sm:p-6" aria-labelledby="s-backup">
 			<h2 id="s-backup" class="text-[20px] leading-6 font-bold tracking-tight">Backup</h2>

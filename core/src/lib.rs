@@ -1,5 +1,6 @@
 //! Hydrogen core: entity model, state engine, persistence and API.
 
+pub mod addons;
 pub mod api;
 pub mod auth;
 pub mod automation;
@@ -60,6 +61,8 @@ impl Default for Shutdown {
 }
 
 pub struct App {
+    pub addon_endpoint: std::sync::OnceLock<Option<mqtt::Endpoint>>,
+    pub addons: std::sync::RwLock<addons::Registry>,
     pub config: Config,
     pub db: db::Db,
     pub bus: state::Bus,
@@ -88,6 +91,8 @@ impl App {
         let scenes = scenes::Scenes::load(db.clone()).await?;
         tracing::debug!(restored, entities = registry.entities().len(), "state restored");
         Ok(Arc::new(App {
+            addon_endpoint: Default::default(),
+            addons: std::sync::RwLock::new(addons::discover(&config, &db).await?),
             config,
             db,
             bus,
@@ -113,9 +118,11 @@ impl App {
             demo::setup(self).await?;
         }
         let n = self.automations.load(self).await?;
+        let endpoint = self.mqtt_endpoint()?;
+        addons::start(self, endpoint.clone());
         self.automations.start(self);
         tracing::debug!(automations = n, "automation engine started");
-        if let Some(ep) = self.mqtt_endpoint()? {
+        if let Some(ep) = endpoint {
             tokio::spawn(mqtt::run_bridge(self.clone(), ep.clone()));
             supervisor::spawn_all(self, &ep);
         } else if !self.config.integrations.is_empty() {

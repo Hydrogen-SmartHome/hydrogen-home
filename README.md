@@ -4,6 +4,8 @@ A lightweight, self-hosted smart home platform. Local-first, one binary, a UI th
 
 **Targets:** idle RSS under 50 MB on a Raspberry Pi 4 / Zero 2 W, cold start under 2 s, initial JS bundle under 150 KB gzipped.
 
+Control devices with [Apple Home and Siri](integrations/homekit/README.md) using the optional HomeKit bridge.
+
 ## Layout
 
 ```
@@ -16,6 +18,9 @@ integrations/lan/         finds Shelly, WLED and Elgato devices on the local net
 web/                      SvelteKit frontend, compiled and embedded into the binary
 docs/                     protocol and API docs
 ```
+
+Optional [Jellyfin and Audiobookshelf integrations](integrations/media/README.md) add playback controls and audiobook progress sensors.
+Monitor 3D prints locally with the [Bambu Lab bridge](integrations/bambulab/README.md).
 
 ## Quick start
 
@@ -98,3 +103,24 @@ python3 docs/gen_openapi.py docs/openapi.json   # regenerate the API spec
 ## License
 
 Apache-2.0
+
+## Local add-ons
+
+Browse and install add-ons in Settings. See [GitHub marketplace setup and publishing](marketplace/README.md).
+
+Admins can configure installed bridges in **Settings → Add-ons**. Choose **Set up**, enter connection details and select **Save and enable**. Use **Edit** to update a running bridge. Changing a server address or printer serial requires re-entering the credential. Disabling preserves settings. Credentials are stored in the Hydrogen database and may be included in backups. Protect both. See the [Apple Home setup guide](integrations/homekit/README.md) for the first bundled example.
+
+Hydrogen scans the integrations directory relative to its working directory on startup. Set H2_ADDONS_DIR to override this path. Install each trusted add-on and its dependencies in a separate subdirectory. Its name is the persistent ID and can contain ASCII letters, numbers, underscores and hyphens. For example, integrations/weather/addon.json could contain
+
+```json
+{
+  "name": "Weather",
+  "description": "Publish local weather readings to Hydrogen.",
+  "command": "python3",
+  "args": ["weather.py"]
+}
+```
+
+Supply the script alongside the manifest and restart Hydrogen. The command runs directly in that directory with the server's OS permissions. Only install trusted code and protect the directory from unauthorized writes. Use a foreground process. To collect an API token in Settings, declare a manifest field such as `"fields": [{"key":"WEATHER_TOKEN","label":"API token","kind":"password","required":true}]`. Hydrogen passes the value to the process as an environment variable. Output goes to the server logs.
+
+New add-ons start disabled. Hydrogen remembers enabled IDs under its data directory and retries exited processes with delays from one to sixty seconds. Running indicates process status only. Disable an add-on before removing its directory, then restart Hydrogen.

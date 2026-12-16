@@ -1,0 +1,19 @@
+name: Publish add-on marketplace
+on:
+  workflow_dispatch:
+  push:
+    tags: ['marketplace-v*']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 marketplace/build.py && git diff --exit-code -- marketplace/catalog.json
+      - name: Publish catalog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view marketplace >/dev/null 2>&1 || gh release create marketplace --target "$GITHUB_SHA" --title "Hydrogen marketplace" --notes "Public add-on catalog" --latest=false
+          gh release upload marketplace marketplace/catalog.json --clobber
