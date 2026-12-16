@@ -58,7 +58,8 @@ pub const USAGE: &str = "\
 hydrogen - lightweight local smart home
 
 USAGE: hydrogen [OPTIONS]
-       hydrogen integration <name> [--broker host:port]
+       hydrogen integration <name>    (run a bundled integration; normally started for you)
+       hydrogen healthcheck           (exit 0 if the local server is healthy)
 
 OPTIONS:
   --data <dir>             data directory (default ./data)            [H2_DATA]

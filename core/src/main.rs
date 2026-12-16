@@ -16,6 +16,7 @@ fn main() -> Result<()> {
             println!("hydrogen {}", env!("CARGO_PKG_VERSION"));
             return Ok(());
         }
+        Some("healthcheck") => return healthcheck(),
         Some("integration") => return run_integration(args.get(1).map(String::as_str).unwrap_or("")),
         _ => {}
     }
@@ -38,6 +39,23 @@ fn init_logging(json: bool) {
         b.json().init();
     } else {
         b.init();
+    }
+}
+
+/// Exit 0 if the local server answers /api/health (for container health checks).
+fn healthcheck() -> Result<()> {
+    use std::io::{Read, Write};
+    let bind: SocketAddr = std::env::var("H2_BIND").ok().and_then(|b| b.parse().ok()).unwrap_or_else(|| "127.0.0.1:8123".parse().unwrap());
+    let addr = if bind.ip().is_unspecified() { SocketAddr::new([127, 0, 0, 1].into(), bind.port()) } else { bind };
+    let mut s = std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_secs(3))?;
+    s.set_read_timeout(Some(std::time::Duration::from_secs(3)))?;
+    s.write_all(b"GET /api/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")?;
+    let mut buf = [0u8; 16];
+    s.read_exact(&mut buf)?;
+    if buf.starts_with(b"HTTP/1.1 200") {
+        Ok(())
+    } else {
+        anyhow::bail!("unhealthy")
     }
 }
 

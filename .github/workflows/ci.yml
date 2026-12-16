@@ -1,0 +1,62 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.26.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Build web UI (fails if initial JS > 150 KB gzipped)
+        working-directory: web
+        run: pnpm install --frozen-lockfile && pnpm check && pnpm build
+      - name: Rust tests
+        run: cargo test --workspace --locked
+      - name: Release build
+        run: cargo build --release --locked -p hydrogen
+      - name: Memory budget (idle RSS <= 50 MB)
+        run: scripts/bench.sh target/release/hydrogen 50
+      - name: Playwright
+        working-directory: web
+        run: pnpm exec playwright install --with-deps chromium && pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results
+          path: web/test-results
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: hydrogen:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Memory budget in a container
+        run: |
+          docker run -d --name h2 --memory 128m -p 8123:8123 hydrogen:ci --demo --integration mqtt-discovery
+          for i in $(seq 1 50); do curl -fsS localhost:8123/api/health && break; sleep 0.2; done
+          sleep 30
+          PID=$(docker inspect -f '{{.State.Pid}}' h2)
+          RSS_KB=$(awk '/VmRSS/ {print $2}' /proc/$PID/status)
+          echo "idle RSS: $((RSS_KB / 1024)) MB"
+          docker inspect -f '{{.State.Health.Status}}' h2
+          test "$RSS_KB" -le $((50 * 1024))
