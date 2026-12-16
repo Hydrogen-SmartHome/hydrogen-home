@@ -220,7 +220,7 @@
 					<button
 						type="button"
 						aria-pressed={(item.weekdays ?? []).includes(d)}
-						class="h-9 w-11 rounded-full text-sm font-medium capitalize {(item.weekdays ?? []).includes(d) ? 'bg-ink text-bg' : 'bg-surface-2 text-muted'}"
+						class="h-9 w-11 rounded-full text-sm font-medium capitalize {(item.weekdays ?? []).includes(d) ? 'bg-accent text-accent-ink' : 'bg-surface-2 text-ink'}"
 						onclick={() => toggleDay(d)}>{d}</button
 					>
 				{/each}

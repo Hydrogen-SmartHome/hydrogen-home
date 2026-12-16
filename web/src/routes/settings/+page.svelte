@@ -5,6 +5,7 @@
 	import { getTheme, setTheme, type Theme } from '$lib/ui.svelte';
 	import { toast } from '$lib/toast.svelte';
 	import { areaIcon, relativeTime } from '$lib/format';
+	import Addons from '$lib/components/Addons.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 
 	let theme = $state<Theme>(getTheme());
@@ -122,17 +123,17 @@
 
 <svelte:head><title>Settings · Hydrogen</title></svelte:head>
 
-<h1 class="mb-6 pt-2 text-3xl font-semibold tracking-tight">Settings</h1>
+<h1 class="mb-6 pt-2 large-title">Settings</h1>
 
 <div class="flex flex-col gap-6">
-	<section class="rounded-[28px] bg-surface p-6 shadow-card" aria-labelledby="s-look">
-		<h2 id="s-look" class="text-lg font-semibold">Appearance</h2>
-		<div class="mt-4 flex gap-2" role="radiogroup" aria-label="Theme">
+	<section class="rounded-[24px] bg-surface p-5 shadow-card sm:p-6" aria-labelledby="s-look">
+		<h2 id="s-look" class="text-[20px] leading-6 font-bold tracking-tight">Appearance</h2>
+		<div class="mt-4 flex rounded-[9px] bg-surface-2 p-0.5" role="radiogroup" aria-label="Theme">
 			{#each [['system', 'Automatic', 'monitor'], ['light', 'Light', 'sun'], ['dark', 'Dark', 'moon']] as const as [v, l, i] (v)}
 				<button
 					role="radio"
 					aria-checked={theme === v}
-					class="flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl text-sm font-medium transition {theme === v ? 'bg-ink text-bg' : 'bg-surface-2 text-muted'}"
+					class="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[7px] text-[13px] font-semibold transition {theme === v ? 'bg-segment text-ink shadow-[0_3px_8px_rgb(0_0_0/0.12),0_1px_1px_rgb(0_0_0/0.04)]' : 'text-ink'}"
 					onclick={() => {
 						theme = v;
 						setTheme(v);
@@ -143,8 +144,8 @@
 		<a href="/?kiosk" class="mt-4 inline-flex items-center gap-2 text-sm font-medium text-accent"><Icon name="maximize" size={16} />Open wall-panel (kiosk) mode</a>
 	</section>
 
-	<section id="rooms" class="rounded-[28px] bg-surface p-6 shadow-card" aria-labelledby="s-rooms">
-		<h2 id="s-rooms" class="text-lg font-semibold">Rooms</h2>
+	<section id="rooms" class="rounded-[24px] bg-surface p-5 shadow-card sm:p-6" aria-labelledby="s-rooms">
+		<h2 id="s-rooms" class="text-[20px] leading-6 font-bold tracking-tight">Rooms</h2>
 		<ul class="mt-3 divide-y divide-line">
 			{#each hub.areas as a (a.id)}
 				<li class="flex items-center gap-3 py-2.5">
@@ -153,7 +154,7 @@
 						<form class="flex flex-1 gap-2" onsubmit={(e) => (e.preventDefault(), renameRoom(a.id))}>
 							<!-- svelte-ignore a11y_autofocus -->
 							<input bind:value={editName} aria-label="Room name" class="{field} flex-1" autofocus />
-							<button class="rounded-xl bg-accent px-4 text-sm font-medium text-accent-ink">Save</button>
+							<button class="rounded-full bg-accent px-4 text-sm font-medium text-accent-ink">Save</button>
 						</form>
 					{:else}
 						<span class="flex-1 font-medium">{a.name}</span>
@@ -169,14 +170,14 @@
 		{#if admin}
 			<form class="mt-3 flex gap-2" onsubmit={addRoom}>
 				<input bind:value={newRoom} placeholder="New room" aria-label="New room name" class="{field} flex-1" />
-				<button class="flex items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-medium text-accent-ink"><Icon name="plus" size={16} />Add</button>
+				<button class="flex items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-medium text-accent-ink"><Icon name="plus" size={16} />Add</button>
 			</form>
 		{/if}
 	</section>
 
-	<section id="devices" class="rounded-[28px] bg-surface p-6 shadow-card" aria-labelledby="s-devices">
+	<section id="devices" class="rounded-[24px] bg-surface p-5 shadow-card sm:p-6" aria-labelledby="s-devices">
 		<div class="flex items-center justify-between gap-3">
-			<h2 id="s-devices" class="text-lg font-semibold">Devices <span class="text-muted tabular">{hub.devices.length}</span></h2>
+			<h2 id="s-devices" class="text-[20px] leading-6 font-bold tracking-tight">Devices <span class="text-muted tabular">{hub.devices.length}</span></h2>
 			<input bind:value={filter} placeholder="Filter" aria-label="Filter devices" class="{field} h-9 w-40 text-sm" />
 		</div>
 		<ul class="mt-3 divide-y divide-line">
@@ -213,11 +214,12 @@
 	</section>
 
 	{#if admin}
-		<section class="rounded-[28px] bg-surface p-6 shadow-card" aria-labelledby="s-backup">
-			<h2 id="s-backup" class="text-lg font-semibold">Backup</h2>
+		<Addons />
+		<section class="rounded-[24px] bg-surface p-5 shadow-card sm:p-6" aria-labelledby="s-backup">
+			<h2 id="s-backup" class="text-[20px] leading-6 font-bold tracking-tight">Backup</h2>
 			<p class="mt-1 text-sm text-muted">One file with your rooms, devices, automations, scenes, users and history.</p>
 			<div class="mt-4 flex flex-wrap gap-2">
-				<a href="/api/backup" download class="flex h-11 items-center gap-2 rounded-xl bg-accent px-4 text-sm font-medium text-accent-ink"><Icon name="arrow-down" size={16} />Download backup</a>
+				<a href="/api/backup" download class="flex h-11 items-center gap-2 rounded-full bg-accent px-4 text-sm font-medium text-accent-ink"><Icon name="arrow-down" size={16} />Download backup</a>
 				<label class="flex h-11 cursor-pointer items-center gap-2 rounded-xl bg-surface-2 px-4 text-sm font-medium focus-within:ring-2 focus-within:ring-accent">
 					<Icon name="arrow-up" size={16} />{restoring ? 'Restoring…' : 'Restore from file'}
 					<input type="file" accept=".h2backup,application/gzip" class="sr-only" disabled={restoring} onchange={restore} />
@@ -226,8 +228,8 @@
 		</section>
 	{/if}
 
-	<section class="rounded-[28px] bg-surface p-6 shadow-card" aria-labelledby="s-account">
-		<h2 id="s-account" class="text-lg font-semibold">Account</h2>
+	<section class="rounded-[24px] bg-surface p-5 shadow-card sm:p-6" aria-labelledby="s-account">
+		<h2 id="s-account" class="text-[20px] leading-6 font-bold tracking-tight">Account</h2>
 		<p class="mt-1 text-sm text-muted">Signed in as {hub.user?.username}{admin ? ' (admin)' : ''}</p>
 		<form class="mt-4 grid gap-2 sm:grid-cols-[1fr_1fr_auto]" onsubmit={changePassword}>
 			<input type="password" bind:value={pw.current} placeholder="Current password" aria-label="Current password" autocomplete="current-password" required class={field} />

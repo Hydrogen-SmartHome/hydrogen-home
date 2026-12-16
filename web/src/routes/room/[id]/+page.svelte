@@ -2,7 +2,7 @@
 	import { page } from '$app/state';
 	import { hub } from '$lib/hub.svelte';
 	import { openControls } from '$lib/ui.svelte';
-	import { areaIcon, formatNumber, roomSummary } from '$lib/format';
+	import { formatNumber, roomSummary } from '$lib/format';
 	import type { Entity, Kind } from '$lib/types';
 	import EntityTile from '$lib/components/EntityTile.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -30,29 +30,34 @@
 			return { title: g.title, items };
 		}).filter((g) => g.items.length);
 	});
+	const facts = $derived(
+		[
+			sum.temperature !== null ? `${sum.temperature.toFixed(1)}°` : '',
+			sum.humidity !== null ? `${formatNumber(sum.humidity, '%')} humidity` : '',
+			sum.lights ? `${sum.lightsOn} of ${sum.lights} lights on` : ''
+		].filter(Boolean)
+	);
 	const lightIds = $derived(entities.filter((e) => e.kind === 'light' && hub.states[e.id]?.v !== 'unavailable').map((e) => e.id));
 </script>
 
 <svelte:head><title>{title} · Hydrogen</title></svelte:head>
 
-<div class="mb-6 flex flex-wrap items-center gap-3 pt-2">
-	<a href="/" class="grid size-10 place-items-center rounded-full bg-surface text-muted shadow-card transition hover:text-ink" aria-label="Back to all rooms">
-		<Icon name="chevron-left" />
-	</a>
-	<span class="grid size-11 place-items-center rounded-2xl bg-surface text-muted shadow-card"><Icon name={areaIcon(title, area?.icon)} size={22} /></span>
+<a href="/" class="-ml-1.5 inline-flex h-9 items-center gap-0.5 rounded-full pr-2 text-[17px] text-accent" aria-label="Back to all rooms">
+	<Icon name="chevron-left" size={24} stroke={2.4} />Home
+</a>
+<div class="mb-6 flex flex-wrap items-end gap-3 pt-1">
 	<div class="mr-auto min-w-0">
-		<h1 class="truncate text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
-		<p class="text-sm text-muted tabular">
-			{#if sum.temperature !== null}{sum.temperature.toFixed(1)}°{/if}
-			{#if sum.humidity !== null} · {formatNumber(sum.humidity, '%')}{/if}
-			{#if sum.lights} · {sum.lightsOn} of {sum.lights} lights on{/if}
-		</p>
+		<h1 class="large-title truncate">{title}</h1>
+		<p class="mt-0.5 text-[15px] text-muted tabular">{facts.join(' · ')}</p>
 	</div>
 	{#if lightIds.length > 1}
 		<button
-			class="h-10 rounded-full px-4 text-sm font-medium transition {sum.lightsOn ? 'bg-warm-soft text-warm-ink' : 'bg-surface text-muted shadow-card'}"
+			class="flex h-9 items-center gap-1.5 rounded-full px-4 text-[15px] font-semibold transition active:scale-95 {sum.lightsOn
+				? 'bg-tile-on text-tile-on-ink shadow-[0_1px_6px_rgb(0_0_0/0.12)]'
+				: 'glass text-tile-ink'}"
 			onclick={() => hub.call('light', sum.lightsOn ? 'turn_off' : 'turn_on', lightIds, {}, { v: sum.lightsOn ? 'off' : 'on' })}
 		>
+			<Icon name="bulb" size={16} stroke={2.2} class={sum.lightsOn ? 'text-[#ffb800]' : ''} />
 			{sum.lightsOn ? 'All lights off' : 'All lights on'}
 		</button>
 	{/if}
@@ -61,15 +66,15 @@
 {#if !area && id !== 'unassigned'}
 	<p class="text-muted">This room doesn't exist. <a class="text-accent underline" href="/">Back home</a></p>
 {:else if !entities.length}
-	<div class="rounded-[28px] bg-surface p-8 text-center shadow-card">
-		<p class="text-muted">No devices in this room yet.</p>
+	<div class="glass rounded-[24px] p-8 text-center text-tile-ink">
+		<p class="text-tile-muted">No devices in this room yet.</p>
 		<a href="/settings#devices" class="mt-3 inline-block font-medium text-accent">Add devices</a>
 	</div>
 {:else}
 	{#each groups as g (g.title)}
 		<section class="mb-7" aria-labelledby="g-{g.title}">
-			<h2 id="g-{g.title}" class="mb-3 text-sm font-semibold tracking-wide text-muted uppercase">{g.title}</h2>
-			<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+			<h2 id="g-{g.title}" class="section-title mb-2.5">{g.title}</h2>
+			<div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
 				{#each g.items as e (e.id)}
 					<EntityTile entity={e} onopen={openControls} />
 				{/each}

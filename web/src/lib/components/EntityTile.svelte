@@ -8,22 +8,23 @@
 	const s = $derived(hub.states[entity.id]);
 	const active = $derived(isActive(entity, s));
 	const off = $derived(unavailable(s));
-	const tint = $derived(
+	// Like the Home app: an "on" accessory turns into a solid white tile with a coloured glyph.
+	const alerting = $derived(
+		entity.kind === 'lock' || (entity.kind === 'binary_sensor' && ['door', 'window', 'garage_door', 'opening', 'smoke', 'moisture'].includes(entity.device_class ?? ''))
+	);
+	const glyphBg = $derived(
 		!active || off
 			? ''
-			: entity.kind === 'light' || entity.kind === 'switch' || entity.kind === 'climate'
-				? 'bg-warm-soft'
-				: entity.kind === 'lock' || (entity.kind === 'binary_sensor' && ['door', 'window', 'garage_door', 'smoke', 'moisture'].includes(entity.device_class ?? ''))
-					? 'bg-alert-soft'
-					: 'bg-accent-soft'
+			: entity.kind === 'light' && s?.a?.color_mode === 'hs' && s?.a?.hs
+				? `background: hsl(${s.a.hs[0]} ${Math.max(55, s.a.hs[1])}% 55%)`
+				: entity.kind === 'light' || entity.kind === 'switch'
+					? 'background: #ffb800'
+					: entity.kind === 'climate'
+						? 'background: #ff9500'
+						: alerting
+							? 'background: #ff3b30'
+							: 'background: #007aff'
 	);
-	const iconTone = $derived(
-		off ? 'text-faint' : !active ? 'text-muted' : tint === 'bg-warm-soft' ? 'text-warm' : tint === 'bg-alert-soft' ? 'text-alert' : 'text-accent'
-	);
-	const glow = $derived(
-		entity.kind === 'light' && active && s?.a?.color_mode === 'hs' && s?.a?.hs ? `color: hsl(${s.a.hs[0]} ${Math.max(45, s.a.hs[1])}% 52%)` : ''
-	);
-
 	// Tap toggles lights and switches; everything else (and long-press) opens controls.
 	let pressTimer: ReturnType<typeof setTimeout> | null = null;
 	let longPressed = false;
@@ -48,7 +49,9 @@
 
 <div class="group relative">
 	<button
-		class="flex h-[7.5rem] w-full flex-col justify-between rounded-3xl p-4 text-left shadow-card transition duration-150 ease-out active:scale-[0.97] {tint || 'bg-surface'} {off ? 'opacity-60' : ''}"
+		class="flex h-[6.75rem] w-full flex-col items-start justify-between rounded-[20px] p-3.5 text-left sm:h-[4.5rem] sm:flex-row sm:items-center sm:justify-start sm:gap-3 sm:py-3 sm:pr-10 sm:pl-3 transition duration-200 ease-out active:scale-[0.96] {active && !off
+			? 'bg-tile-on text-tile-on-ink shadow-[0_2px_14px_rgb(0_0_0/0.10)]'
+			: 'glass text-tile-ink'} {off ? 'opacity-55' : ''}"
 		aria-pressed={toggleable(entity) ? active : undefined}
 		aria-label="{entity.name}, {stateLabel(entity, s)}{toggleable(entity) ? ', tap to toggle' : ''}"
 		onpointerdown={press}
@@ -60,21 +63,24 @@
 		}}
 		onclick={click}
 	>
-		<span class="grid size-10 place-items-center rounded-2xl {active && !off ? 'bg-surface/70' : 'bg-surface-2'} {iconTone}" style={glow}>
-			{#if off}<Icon name="wifi-off" size={20} />{:else}<Icon name={entityIcon(entity, s)} size={22} />{/if}
+		<span
+			class="grid size-10 shrink-0 place-items-center rounded-full transition-colors duration-200 {glyphBg ? 'text-white' : 'bg-tile-glyph text-tile-muted'}"
+			style={glyphBg}
+		>
+			{#if off}<Icon name="wifi-off" size={19} />{:else}<Icon name={entityIcon(entity, s)} size={20} stroke={2.1} />{/if}
 		</span>
-		<span class="min-w-0">
-			<span class="block truncate text-[15px] leading-tight font-medium">{entity.name}</span>
-			<span class="block truncate text-sm leading-tight tabular {active && !off ? 'text-ink/70' : 'text-muted'}">{stateLabel(entity, s)}</span>
+		<span class="max-w-full min-w-0">
+			<span class="block truncate text-[15px] leading-5 font-semibold">{entity.name}</span>
+			<span class="block truncate text-[13px] leading-[18px] tabular {active && !off ? (alerting ? 'font-medium text-[#d70015]' : 'text-tile-on-muted') : 'text-tile-muted'}">{stateLabel(entity, s)}</span>
 		</span>
 	</button>
 	{#if toggleable(entity) && !off}
 		<button
-			class="absolute top-3 right-3 grid size-8 place-items-center rounded-full text-muted opacity-70 transition hover:bg-surface-2 hover:opacity-100 focus-visible:opacity-100"
+			class="absolute top-2.5 right-2.5 grid size-8 sm:top-1/2 sm:right-2 sm:-translate-y-1/2 place-items-center rounded-full opacity-60 transition hover:bg-black/5 hover:opacity-100 focus-visible:opacity-100 {active ? 'text-tile-on-muted' : 'text-tile-muted'}"
 			aria-label="More controls for {entity.name}"
 			onclick={() => onopen(entity)}
 		>
-			<Icon name="chevron-right" size={18} />
+			<Icon name="chevron-right" size={17} />
 		</button>
 	{/if}
 </div>

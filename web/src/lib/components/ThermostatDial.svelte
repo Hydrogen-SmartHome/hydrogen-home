@@ -111,7 +111,7 @@
 			<path d={arc(START, START + SWEEP)} stroke="var(--surface-2)" stroke-width="14" fill="none" stroke-linecap="round" />
 			<path
 				d={arc(START, Math.max(START + 0.01, angle(shown)))}
-				stroke={heating ? 'var(--warm)' : 'var(--accent)'}
+				stroke={heating ? '#ff9500' : 'var(--accent)'}
 				stroke-width="14"
 				fill="none"
 				stroke-linecap="round"
@@ -123,8 +123,8 @@
 			<circle cx={knob.x} cy={knob.y} r="12" fill="white" stroke="rgb(0 0 0 / 0.1)" />
 		</svg>
 		<div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-			<span class="text-xs font-medium tracking-wide text-muted uppercase">{heating ? 'Heating to' : 'Target'}</span>
-			<span class="text-5xl font-semibold tracking-tight tabular">{shown.toFixed(step < 1 ? 1 : 0)}°</span>
+			<span class="text-[13px] font-semibold {heating ? 'text-warm-ink' : 'text-muted'}">{heating ? 'Heating to' : 'Target'}</span>
+			<span class="text-[56px] leading-[64px] font-light tracking-tight tabular">{shown.toFixed(step < 1 ? 1 : 0)}°</span>
 			{#if current !== null}<span class="text-sm text-muted tabular">Now {current.toFixed(1)}°</span>{/if}
 		</div>
 	</div>

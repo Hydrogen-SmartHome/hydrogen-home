@@ -95,36 +95,50 @@
 	</div>
 {:else}
 	{#if !ui.kiosk}
-		<header class="sticky top-0 z-30 border-b border-transparent bg-bg/85 backdrop-blur-md">
-			<nav class="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4 sm:px-6" aria-label="Main">
-				<a href="/" class="mr-auto flex items-center gap-2.5 rounded-xl font-semibold tracking-tight" aria-label="Hydrogen home">
-					<img src="/icon.svg" alt="" class="size-8" />
-					<span class="hidden sm:inline">{hub.config?.location?.name ?? 'Hydrogen'}</span>
-				</a>
+		<header class="bar sticky top-0 z-30 border-b border-line/60">
+			<div class="mx-auto flex h-13 max-w-6xl items-center gap-2 px-4 sm:h-14 sm:px-6">
+				<span class="mr-auto flex min-w-0 items-center gap-2 text-[17px] font-semibold">
+					<img src="/icon.svg" alt="" class="size-7 rounded-[7px]" />
+					<span class="truncate">{hub.config?.location?.name ?? 'Hydrogen'}</span>
+				</span>
+				<!-- One nav: a segmented control in the bar on wide screens, a tab bar on phones. -->
+				<nav
+					aria-label="Main"
+					class="chrome fixed inset-x-0 bottom-0 z-30 flex border-t border-line/60 pb-[env(safe-area-inset-bottom)] sm:static sm:z-auto sm:mr-2 sm:gap-0.5 sm:rounded-full sm:border-0 sm:bg-surface-2/80 sm:p-0.5 sm:pb-0.5 sm:backdrop-filter-none"
+				>
+					{#each [{ href: '/', label: 'Home', icon: 'home' }, { href: '/automations', label: 'Automations', icon: 'bot' }, { href: '/settings', label: 'Settings', icon: 'settings' }] as const as t (t.href)}
+						{@const current = t.href === '/' ? page.url.pathname === '/' || page.url.pathname.startsWith('/room') : page.url.pathname.startsWith(t.href)}
+						<a
+							href={t.href}
+							aria-current={current ? 'page' : undefined}
+							class="flex h-[49px] flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition sm:h-8 sm:flex-none sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:text-[13px] {current
+								? 'text-accent sm:bg-segment sm:text-ink sm:shadow-[0_1px_3px_rgb(0_0_0/0.12)]'
+								: 'text-muted hover:text-ink'}"
+						>
+							<Icon name={t.icon} size={22} stroke={current ? 2.2 : 1.8} class="sm:hidden" />
+							{t.label}
+						</a>
+					{/each}
+				</nav>
 				<button
-					class="flex h-10 items-center gap-2 rounded-full bg-surface px-4 text-sm text-muted shadow-card transition hover:text-ink"
+					class="grid size-9 place-items-center rounded-full bg-surface-2/80 text-ink transition hover:bg-surface-3 sm:flex sm:h-9 sm:w-auto sm:gap-2 sm:px-3.5 sm:text-[13px] sm:text-muted"
 					onclick={() => (ui.palette = true)}
+					aria-label="Search"
 					aria-keyshortcuts="Control+K Meta+K"
 				>
 					<Icon name="search" size={17} />
 					<span class="hidden sm:inline">Search</span>
-					<kbd class="hidden rounded-md bg-surface-2 px-1.5 text-xs md:inline">⌘K</kbd>
+					<kbd class="hidden font-sans text-xs text-faint md:inline">⌘K</kbd>
 				</button>
-				<a href="/automations" class="grid size-10 place-items-center rounded-full text-muted transition hover:bg-surface hover:text-ink" aria-label="Automations" aria-current={page.url.pathname.startsWith('/automations') ? 'page' : undefined}>
-					<Icon name="bot" />
-				</a>
-				<a href="/settings" class="grid size-10 place-items-center rounded-full text-muted transition hover:bg-surface hover:text-ink" aria-label="Settings" aria-current={page.url.pathname.startsWith('/settings') ? 'page' : undefined}>
-					<Icon name="settings" />
-				</a>
-			</nav>
+			</div>
 		</header>
 	{/if}
 	{#if !hub.connected}
-		<div class="sticky top-16 z-20 mx-auto -mb-2 flex w-fit items-center gap-2 rounded-full bg-alert-soft px-4 py-1.5 text-sm font-medium text-alert" role="status">
-			<Icon name="wifi-off" size={16} /> Reconnecting…
+		<div class="chrome sticky top-16 z-20 mx-auto -mb-2 flex w-fit items-center gap-2 rounded-full px-4 py-1.5 text-[13px] font-medium text-alert shadow-card" role="status">
+			<Icon name="wifi-off" size={15} /> Reconnecting…
 		</div>
 	{/if}
-	<main id="main" class="mx-auto max-w-6xl px-4 pt-4 pb-16 sm:px-6">
+	<main id="main" class="mx-auto max-w-6xl px-4 pt-4 {ui.kiosk ? 'pb-10' : 'pb-28 sm:pb-16'} sm:px-6">
 		{@render children()}
 	</main>
 	{#if controlled}

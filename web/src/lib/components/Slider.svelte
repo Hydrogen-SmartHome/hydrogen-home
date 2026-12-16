@@ -8,7 +8,7 @@
 		label,
 		vertical = true,
 		fill = 'var(--warm)',
-		track = 'var(--surface-2)',
+		track = 'var(--surface-3)',
 		background = '',
 		format = (v: number) => `${Math.round(v)}%`,
 		disabled = false,
@@ -99,7 +99,7 @@
 	aria-valuetext={format(shown)}
 	aria-orientation={vertical ? 'vertical' : 'horizontal'}
 	aria-disabled={disabled}
-	class="relative touch-none overflow-hidden select-none {vertical ? 'h-64 w-28 rounded-[32px]' : 'h-14 w-full rounded-2xl'} {disabled ? 'opacity-50' : 'cursor-pointer'}"
+	class="relative touch-none overflow-hidden select-none {vertical ? 'h-72 w-[7.5rem] rounded-[38px]' : 'h-12 w-full rounded-[16px]'} {disabled ? 'opacity-50' : 'cursor-pointer'}"
 	style="background: {background || track}"
 	onpointerdown={down}
 	onpointermove={move}
@@ -109,7 +109,7 @@
 >
 	{#if !background}
 		<div
-			class="absolute {vertical ? 'inset-x-0 bottom-0' : 'inset-y-0 left-0'} {dragging ? '' : 'transition-[height,width] duration-200 ease-out'}"
+			class="absolute {vertical ? 'inset-x-0 bottom-0' : 'inset-y-0 left-0'} {dragging ? '' : 'transition-[height,width] duration-300 ease-out-soft'}"
 			style="background: {fill}; {vertical ? `height: ${pct}%` : `width: ${pct}%`}"
 		></div>
 	{:else}

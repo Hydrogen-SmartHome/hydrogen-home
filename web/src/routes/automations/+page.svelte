@@ -80,7 +80,7 @@
 <svelte:head><title>Automations · Hydrogen</title></svelte:head>
 
 <div class="mb-6 flex items-center gap-3 pt-2">
-	<h1 class="mr-auto text-3xl font-semibold tracking-tight">Automations</h1>
+	<h1 class="mr-auto large-title">Automations</h1>
 	{#if admin}
 		<a href="/automations/new" class="flex h-10 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-medium text-accent-ink"><Icon name="plus" size={16} />New</a>
 	{/if}
@@ -88,7 +88,7 @@
 
 <section class="mb-8" aria-labelledby="scenes-h">
 	<div class="mb-3 flex items-center justify-between">
-		<h2 id="scenes-h" class="text-sm font-semibold tracking-wide text-muted uppercase">Scenes</h2>
+		<h2 id="scenes-h" class="section-title">Scenes</h2>
 		{#if admin}<button class="text-sm font-medium text-accent" onclick={() => (creatingScene = true)}>New scene</button>{/if}
 	</div>
 	<div class="flex flex-wrap gap-2">
@@ -110,7 +110,7 @@
 <section aria-label="Automations" class="flex flex-col gap-3">
 	{#each autos as a (a.id)}
 		{@const on = a.config.enabled !== false}
-		<article class="flex items-start gap-4 rounded-[24px] bg-surface p-5 shadow-card {on ? '' : 'opacity-70'}">
+		<article class="flex items-start gap-4 rounded-[22px] bg-surface p-4 shadow-card {on ? '' : 'opacity-70'}">
 			<span class="grid size-11 shrink-0 place-items-center rounded-2xl {on ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-muted'}"><Icon name="bot" size={20} /></span>
 			<div class="min-w-0 flex-1">
 				<h3 class="font-semibold"><a href="/automations/{a.id}" class="hover:underline">{a.config.name}</a></h3>
@@ -126,10 +126,10 @@
 						role="switch"
 						aria-checked={on}
 						aria-label="{a.config.name} enabled"
-						class="relative h-7 w-12 rounded-full transition {on ? 'bg-accent' : 'bg-surface-3'}"
+						class="relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors duration-200 {on ? 'bg-switch' : 'bg-surface-3'}"
 						onclick={() => toggle(a)}
 					>
-						<span class="absolute top-1 size-5 rounded-full bg-white shadow transition-[left] {on ? 'left-6' : 'left-1'}"></span>
+						<span class="absolute top-[2px] size-[27px] rounded-full bg-white shadow-[0_3px_8px_rgb(0_0_0/0.15),0_3px_1px_rgb(0_0_0/0.06)] transition-[left] duration-200 ease-out-soft {on ? 'left-[22px]' : 'left-[2px]'}"></span>
 					</button>
 				{/if}
 			</div>
@@ -161,6 +161,6 @@
 				</div>
 			</fieldset>
 		{/each}
-		<button disabled={!picked.length || !sceneName.trim()} class="h-12 rounded-2xl bg-accent font-semibold text-accent-ink disabled:opacity-50">Save scene with {picked.length} device{picked.length === 1 ? '' : 's'}</button>
+		<button disabled={!picked.length || !sceneName.trim()} class="h-12 rounded-full bg-accent font-semibold text-accent-ink disabled:opacity-50">Save scene with {picked.length} device{picked.length === 1 ? '' : 's'}</button>
 	</form>
 </Sheet>

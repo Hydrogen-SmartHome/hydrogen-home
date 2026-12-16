@@ -181,7 +181,7 @@
 </div>
 
 {#if isNew && !config}
-	<h2 class="mb-3 text-sm font-semibold tracking-wide text-muted uppercase">Start with</h2>
+	<h2 class="mb-3 section-title">Start with</h2>
 	<div class="grid gap-3 sm:grid-cols-2">
 		{#each STARTERS as s (s.label)}
 			<button class="rounded-[24px] bg-surface p-5 text-left shadow-card transition hover:-translate-y-0.5" onclick={() => ((config = s.make()), (dirty = true))}>
@@ -192,20 +192,20 @@
 	</div>
 {:else if config}
 	<div class="mb-4 flex flex-wrap items-center gap-3">
-		<input bind:value={config.name} oninput={() => (dirty = true)} aria-label="Automation name" class="h-11 min-w-0 flex-1 rounded-xl bg-surface px-4 text-lg font-medium shadow-card outline-none focus:ring-2 focus:ring-accent" />
-		<div class="flex rounded-full bg-surface p-1 shadow-card" role="tablist" aria-label="Editor">
+		<input bind:value={config.name} oninput={() => (dirty = true)} aria-label="Automation name" class="h-11 min-w-0 flex-1 rounded-[12px] bg-surface px-4 text-[17px] font-semibold shadow-card outline-none focus:ring-2 focus:ring-accent" />
+		<div class="flex rounded-[9px] bg-surface-3/70 p-0.5" role="tablist" aria-label="Editor">
 			{#each [['visual', 'Visual'], ['code', 'Code']] as const as [t, l] (t)}
-				<button role="tab" aria-selected={tab === t} class="rounded-full px-4 py-1.5 text-sm font-medium {tab === t ? 'bg-ink text-bg' : 'text-muted'}" onclick={() => switchTab(t)}>{l}</button>
+				<button role="tab" aria-selected={tab === t} class="rounded-[7px] px-5 py-1 text-[13px] font-semibold transition {tab === t ? 'bg-segment text-ink shadow-[0_3px_8px_rgb(0_0_0/0.12),0_1px_1px_rgb(0_0_0/0.04)]' : 'text-ink'}" onclick={() => switchTab(t)}>{l}</button>
 			{/each}
 		</div>
 	</div>
 
 	{#if tab === 'visual'}
-		<p class="mb-5 rounded-2xl bg-accent-soft px-4 py-3 text-[15px] text-ink" aria-live="polite">{sentence(config)}</p>
+		<p class="mb-5 rounded-full bg-accent-soft px-4 py-3 text-[15px] text-ink" aria-live="polite">{sentence(config)}</p>
 		{#each SECTIONS as sec (sec.key)}
 			{@const items = sec.key === 'trigger' ? config.triggers : sec.key === 'condition' ? (config.conditions ?? []) : config.actions}
 			<section class="mb-5" aria-labelledby="sec-{sec.key}">
-				<h2 id="sec-{sec.key}" class="mb-2 text-sm font-semibold tracking-wide text-muted uppercase">{sec.title}</h2>
+				<h2 id="sec-{sec.key}" class="mb-2 section-title">{sec.title}</h2>
 				<ol class="flex flex-col gap-2">
 					{#each items as item, i (i)}
 						<li class="flex items-center gap-2 rounded-2xl bg-surface p-1.5 pl-4 shadow-card">
@@ -254,7 +254,7 @@
 	{#if !isNew}
 		<section class="mt-8" aria-labelledby="runs-h">
 			<div class="mb-3 flex items-center justify-between">
-				<h2 id="runs-h" class="text-sm font-semibold tracking-wide text-muted uppercase">Recent runs</h2>
+				<h2 id="runs-h" class="section-title">Recent runs</h2>
 				<button class="text-sm text-accent" onclick={loadTraces}>Refresh</button>
 			</div>
 			{#each traces as t (t.id)}

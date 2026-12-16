@@ -102,7 +102,7 @@
 	onclose={close}
 	onclick={(e) => e.target === dialog && close()}
 	aria-label="Command palette"
-	class="mx-auto mt-[12vh] w-[calc(100%-1.5rem)] max-w-xl overflow-hidden rounded-3xl bg-surface p-0 text-ink shadow-pop backdrop:bg-black/30 backdrop:backdrop-blur-[2px]"
+	class="mx-auto mt-[12vh] w-[calc(100%-1.5rem)] max-w-xl overflow-hidden rounded-[22px] border border-line/60 chrome p-0 text-ink shadow-pop backdrop:bg-black/25 backdrop:backdrop-blur-sm"
 >
 	<div class="flex items-center gap-3 border-b border-line px-4">
 		<Icon name="search" class="text-muted" />
@@ -112,7 +112,7 @@
 			oninput={() => (active = 0)}
 			onkeydown={key}
 			placeholder="Search devices, rooms and actions"
-			class="h-14 w-full bg-transparent text-base outline-none placeholder:text-faint"
+			class="h-14 w-full bg-transparent text-[20px] outline-none placeholder:text-faint"
 			role="combobox"
 			aria-expanded="true"
 			aria-controls="palette-list"
@@ -127,7 +127,7 @@
 				id="pal-{r.id}"
 				role="option"
 				aria-selected={i === active}
-				class="flex cursor-pointer items-center gap-3 rounded-2xl px-3 py-2.5 {i === active ? 'bg-surface-2' : ''}"
+				class="flex cursor-pointer items-center gap-3 rounded-[12px] px-3 py-2 {i === active ? 'bg-accent text-accent-ink' : ''}"
 				onpointermove={() => (active = i)}
 				onclick={() => {
 					close();
@@ -135,12 +135,12 @@
 				}}
 				onkeydown={() => {}}
 			>
-				<span class="grid size-9 place-items-center rounded-xl bg-surface-2 text-muted"><Icon name={r.icon} size={18} /></span>
+				<span class="grid size-9 place-items-center rounded-[10px] {i === active ? 'bg-white/20' : 'bg-surface-2 text-muted'}"><Icon name={r.icon} size={18} /></span>
 				<span class="min-w-0 flex-1">
 					<span class="block truncate font-medium">{r.title}</span>
-					<span class="block truncate text-sm text-muted">{r.detail}</span>
+					<span class="block truncate text-[13px] {i === active ? 'text-accent-ink/85' : 'text-muted'}">{r.detail}</span>
 				</span>
-				{#if i === active && r.hint}<span class="text-xs font-medium text-muted">{r.hint} ↵</span>{/if}
+				{#if i === active && r.hint}<span class="text-xs font-medium text-accent-ink/85">{r.hint} ↵</span>{/if}
 			</li>
 		{:else}
 			<li class="px-3 py-8 text-center text-sm text-muted">Nothing matches “{query}”</li>

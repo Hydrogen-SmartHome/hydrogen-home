@@ -27,7 +27,7 @@
 <svelte:head><title>Sign in · Hydrogen</title></svelte:head>
 
 <main id="main" class="grid min-h-dvh place-items-center p-4">
-	<form onsubmit={submit} class="w-full max-w-sm rounded-[32px] bg-surface p-8 shadow-card" aria-describedby={error ? 'login-error' : undefined}>
+	<form onsubmit={submit} class="w-full max-w-sm rounded-[28px] bg-surface p-8 shadow-card" aria-describedby={error ? 'login-error' : undefined}>
 		<img src="/icon.svg" alt="" class="size-12" />
 		<h1 class="mt-5 text-2xl font-semibold tracking-tight">Welcome home</h1>
 		<p class="mt-1 text-muted">Sign in to Hydrogen.</p>
@@ -36,7 +36,7 @@
 		<label class="mt-4 block text-sm font-medium" for="p">Password</label>
 		<input id="p" type="password" bind:value={password} autocomplete="current-password" required class="mt-1.5 h-12 w-full rounded-2xl bg-surface-2 px-4 outline-none focus:ring-2 focus:ring-accent" />
 		{#if error}<p id="login-error" class="mt-4 text-sm font-medium text-alert" role="alert">{error}</p>{/if}
-		<button disabled={busy} class="mt-6 h-12 w-full rounded-2xl bg-accent font-semibold text-accent-ink transition active:scale-[0.98] disabled:opacity-60">
+		<button disabled={busy} class="mt-6 h-12 w-full rounded-full bg-accent font-semibold text-accent-ink transition active:scale-[0.98] disabled:opacity-60">
 			{busy ? 'Signing in…' : 'Sign in'}
 		</button>
 	</form>

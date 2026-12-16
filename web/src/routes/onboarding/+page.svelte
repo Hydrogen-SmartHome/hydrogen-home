@@ -140,7 +140,7 @@
 		{/each}
 	</ol>
 
-	<section class="mt-8 rounded-[32px] bg-surface p-6 shadow-card sm:p-8">
+	<section class="mt-8 rounded-[28px] bg-surface p-6 shadow-card sm:p-8">
 		{#if step === 0}
 			<h1 class="text-2xl font-semibold tracking-tight">Welcome to your home</h1>
 			<p class="mt-1 text-muted">Everything runs on this device. No cloud account, nothing leaves your network.</p>
@@ -219,7 +219,7 @@
 			{:else}
 				<p class="mt-4 text-sm text-muted">Nothing yet. You can add devices later; they show up on their own.</p>
 			{/if}
-			<button onclick={() => (step = 3)} class="mt-6 h-12 w-full rounded-2xl bg-accent font-semibold text-accent-ink">Continue</button>
+			<button onclick={() => (step = 3)} class="mt-6 h-12 w-full rounded-full bg-accent font-semibold text-accent-ink">Continue</button>
 		{:else}
 			<h1 class="text-2xl font-semibold tracking-tight">Your rooms</h1>
 			<p class="mt-1 text-muted">Pick the rooms you have, then put each device in one.</p>
@@ -227,7 +227,7 @@
 				{#each [...new Set([...SUGGESTED, ...picked])] as name (name)}
 					{@const on = picked.includes(name)}
 					<button
-						class="flex h-10 items-center gap-2 rounded-full px-4 text-sm font-medium transition {on ? 'bg-ink text-bg' : 'bg-surface-2 text-muted'}"
+						class="flex h-10 items-center gap-2 rounded-full px-4 text-sm font-medium transition {on ? 'bg-accent text-accent-ink' : 'bg-surface-2 text-ink'}"
 						aria-pressed={on}
 						onclick={() => (picked = on ? picked.filter((p) => p !== name) : [...picked, name])}
 					>
@@ -252,7 +252,7 @@
 				</ul>
 			{/if}
 			{#if error}<p class="mt-4 text-sm font-medium text-alert" role="alert">{error}</p>{/if}
-			<button disabled={busy} onclick={finish} class="mt-6 h-12 w-full rounded-2xl bg-accent font-semibold text-accent-ink disabled:opacity-60">
+			<button disabled={busy} onclick={finish} class="mt-6 h-12 w-full rounded-full bg-accent font-semibold text-accent-ink disabled:opacity-60">
 				{busy ? 'Saving…' : 'Finish'}
 			</button>
 		{/if}
@@ -261,7 +261,7 @@
 
 {#snippet footer(label: string)}
 	{#if error}<p class="text-sm font-medium text-alert" role="alert">{error}</p>{/if}
-	<button disabled={busy} class="mt-2 h-12 w-full rounded-2xl bg-accent font-semibold text-accent-ink transition active:scale-[0.98] disabled:opacity-60">
+	<button disabled={busy} class="mt-2 h-12 w-full rounded-full bg-accent font-semibold text-accent-ink transition active:scale-[0.98] disabled:opacity-60">
 		{busy ? 'One moment…' : label}
 	</button>
 {/snippet}
