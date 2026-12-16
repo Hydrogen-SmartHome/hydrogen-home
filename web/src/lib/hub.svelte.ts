@@ -139,6 +139,9 @@ class Hub {
 			case 'event':
 				for (const l of this.listeners) l(m);
 				break;
+			case 'notify':
+				toast(m.title ? `${m.title}: ${m.message}` : m.message, 'info', 8000);
+				break;
 			case 'integration':
 				this.offline[m.name] = !m.online;
 				break;
