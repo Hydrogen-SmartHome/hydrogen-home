@@ -6,6 +6,7 @@
 
 	let { entity, onopen }: { entity: Entity; onopen: (e: Entity) => void } = $props();
 	const s = $derived(hub.states[entity.id]);
+	const brand = $derived(hub.deviceBrand(entity));
 	const active = $derived(isActive(entity, s));
 	const off = $derived(unavailable(s));
 	// Like the Home app: an "on" accessory turns into a solid white tile with a coloured glyph.
@@ -64,10 +65,17 @@
 		onclick={click}
 	>
 		<span
-			class="grid size-10 shrink-0 place-items-center rounded-full transition-colors duration-200 {glyphBg ? 'text-white' : 'bg-tile-glyph text-tile-muted'}"
+			class="relative grid size-10 shrink-0 place-items-center rounded-full transition-colors duration-200 {glyphBg ? 'text-white' : 'bg-tile-glyph text-tile-muted'}"
 			style={glyphBg}
 		>
-			{#if off}<Icon name="wifi-off" size={19} />{:else}<Icon name={entityIcon(entity, s)} size={20} stroke={2.1} />{/if}
+			{#if brand}
+				<Icon name={brand} size={23} />
+				{#if off}
+					<span class="absolute -bottom-1 -right-1 rounded-full bg-tile-glyph p-1"><Icon name="wifi-off" size={12} /></span>
+				{/if}
+			{:else}
+				<Icon name={off ? 'wifi-off' : entityIcon(entity, s)} size={20} stroke={2.1} />
+			{/if}
 		</span>
 		<span class="max-w-full min-w-0">
 			<span class="block truncate text-[15px] leading-5 font-semibold">{entity.name}</span>

@@ -28,7 +28,7 @@
 
 <main id="main" class="grid min-h-dvh place-items-center p-4">
 	<form onsubmit={submit} class="w-full max-w-sm rounded-[28px] bg-surface p-8 shadow-card" aria-describedby={error ? 'login-error' : undefined}>
-		<img src="/icon.svg" alt="" class="size-12" />
+		<img src="/assets/hydrogen-180.png" alt="" class="rounded-xl size-12" />
 		<h1 class="mt-5 text-2xl font-semibold tracking-tight">Welcome home</h1>
 		<p class="mt-1 text-muted">Sign in to Hydrogen.</p>
 		<label class="mt-6 block text-sm font-medium" for="u">Username</label>

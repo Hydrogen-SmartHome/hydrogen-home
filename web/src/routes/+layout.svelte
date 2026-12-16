@@ -98,7 +98,7 @@
 		<header class="bar sticky top-0 z-30 border-b border-line/60">
 			<div class="mx-auto flex h-13 max-w-6xl items-center gap-2 px-4 sm:h-14 sm:px-6">
 				<span class="mr-auto flex min-w-0 items-center gap-2 text-[17px] font-semibold">
-					<img src="/icon.svg" alt="" class="size-7 rounded-[7px]" />
+					<img src="/assets/hydrogen-180.png" alt="" class="size-7 rounded-[7px]" />
 					<span class="truncate">{hub.config?.location?.name ?? 'Hydrogen'}</span>
 				</span>
 				<!-- One nav: a segmented control in the bar on wide screens, a tab bar on phones. -->
@@ -115,7 +115,7 @@
 								? 'text-accent sm:bg-segment sm:text-ink sm:shadow-[0_1px_3px_rgb(0_0_0/0.12)]'
 								: 'text-muted hover:text-ink'}"
 						>
-							<Icon name={t.icon} size={22} stroke={current ? 2.2 : 1.8} class="sm:hidden" />
+							<Icon name={t.icon} size={22} stroke={current ? 2.2 : 1.8} class={t.icon === 'settings' ? 'sm:size-4' : 'sm:hidden'} />
 							{t.label}
 						</a>
 					{/each}

@@ -43,7 +43,7 @@
 			const on = isActive(e, s);
 			out.push({
 				id: e.id,
-				icon: entityIcon(e, s),
+				icon: hub.deviceBrand(e) ?? entityIcon(e, s),
 				title: e.name,
 				detail: `${areaName(e.area)} · ${stateLabel(e, s)}`,
 				hint: can ? (on ? 'Turn off' : 'Turn on') : 'Open',

@@ -128,7 +128,7 @@
 
 <main id="main" class="mx-auto flex min-h-dvh max-w-xl flex-col px-4 py-8 sm:py-14">
 	<div class="flex items-center gap-3">
-		<img src="/icon.svg" alt="" class="size-10" />
+		<img src="/assets/hydrogen-180.png" alt="" class="rounded-xl size-10" />
 		<span class="font-semibold tracking-tight">Hydrogen</span>
 	</div>
 	<ol class="mt-8 flex gap-2" aria-label="Setup progress">

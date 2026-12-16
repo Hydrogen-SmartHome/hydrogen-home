@@ -1,6 +1,7 @@
 // Live home state: bootstraps over REST, then follows WebSocket diffs.
 // Service calls update the UI optimistically and roll back if the device refuses.
 
+import { brandIcon } from './brands';
 import { get } from './api';
 import { toast } from './toast.svelte';
 import type { Area, Bootstrap, Device, Entity, EntityState, Floor, User } from './types';
@@ -25,6 +26,12 @@ class Hub {
 	floors = $state<Floor[]>([]);
 	areas = $state<Area[]>([]);
 	devices = $state<Device[]>([]);
+	private deviceIndex = $derived(new Map(this.devices.map(d => [d.id, d])));
+
+	deviceBrand(e: Entity) {
+		const device = this.deviceIndex.get(e.device_id ?? '');
+		return brandIcon(device?.manufacturer, e.integration, device?.integration, device?.model, device?.name, e.name);
+	}
 	entities = $state<Record<string, Entity>>({});
 	/** What the UI shows: server truth, overlaid with optimistic changes. */
 	states = $state<Record<string, EntityState>>({});
@@ -236,7 +243,7 @@ class Hub {
 	}
 
 	deviceName(e: Entity): string | null {
-		return this.devices.find((d) => d.id === e.device_id)?.name ?? null;
+		return this.deviceIndex.get(e.device_id ?? '')?.name ?? null;
 	}
 }
 

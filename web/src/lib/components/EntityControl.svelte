@@ -10,6 +10,7 @@
 	import History from './History.svelte';
 
 	let { entity }: { entity: Entity } = $props();
+	const brand = $derived(hub.deviceBrand(entity));
 	const s = $derived(hub.states[entity.id]);
 	const off = $derived(unavailable(s));
 	const caps = $derived(entity.capabilities ?? {});
@@ -247,7 +248,10 @@
 	{/if}
 
 	<footer class="flex items-center justify-between border-t border-line pt-3 text-[12px] text-muted">
-		<span>{hub.deviceName(entity) ?? entity.integration}</span>
+		<span class="inline-flex items-center gap-2">
+			{#if brand}<Icon name={brand} size={16} />{/if}
+			{hub.deviceName(entity) ?? entity.integration}
+		</span>
 		{#if s}<span>Changed {relativeTime(s.c)}</span>{/if}
 	</footer>
 </div>
