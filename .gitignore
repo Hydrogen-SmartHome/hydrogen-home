@@ -39,3 +39,14 @@ Agent.md
 .copilot/
 .windsurf/
 .codeium/
+.codex/
+CODEX.md
+.gemini/
+GEMINI.md
+.continue/
+.cline/
+.clinerules
+.roo/
+.morphy/
+
+/.venv/
