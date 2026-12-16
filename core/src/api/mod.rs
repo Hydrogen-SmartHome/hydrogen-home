@@ -1,5 +1,6 @@
 //! HTTP API: REST under /api, WebSocket at /api/ws, metrics at /metrics, UI everywhere else.
 
+mod automations;
 mod rest;
 mod ws;
 
@@ -167,6 +168,16 @@ pub fn router(app: AppState) -> Router {
         .route("/services", get(rest::list_services))
         .route("/services/{domain}/{service}", post(rest::call_service))
         .route("/history/{id}", get(rest::history))
+        .route("/automations", get(automations::list).post(automations::create))
+        .route("/automations/validate", post(automations::validate))
+        .route("/automations/{id}", get(automations::get).put(automations::update).delete(automations::delete))
+        .route("/automations/{id}/run", post(automations::run))
+        .route("/automations/{id}/traces", get(automations::traces))
+        .route("/webhook/{id}", post(automations::webhook))
+        .route("/notifications", get(automations::notifications))
+        .route("/scenes", get(automations::list_scenes).post(automations::snapshot_scene))
+        .route("/scenes/{id}", put(automations::update_scene).delete(automations::delete_scene))
+        .route("/scenes/{id}/apply", post(automations::apply_scene))
         .route("/ws", get(ws::upgrade))
         .fallback(|| async { ApiError::not_found("no such endpoint") });
 

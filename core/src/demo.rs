@@ -174,6 +174,7 @@ fn handle(app: &App, cmd: &Command) -> Result<(), String> {
 /// Gentle random walk on sensors so graphs have something to show.
 async fn simulate(app: Arc<App>) {
     let mut tick = tokio::time::interval(Duration::from_secs(30));
+    tick.tick().await; // the first tick is immediate
     let mut seed: u64 = crate::util::now_ms() as u64 | 1;
     let mut rnd = move || {
         seed ^= seed << 13;

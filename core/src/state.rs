@@ -42,6 +42,8 @@ pub enum Event {
     /// Momentary device event (button press, doorbell ring...).
     Device { entity_id: String, event: String, data: Value },
     Integration { name: String, online: bool },
+    /// A message for the people in the house (from an automation's notify action).
+    Notification { title: Option<String>, message: String },
 }
 
 #[derive(Clone)]

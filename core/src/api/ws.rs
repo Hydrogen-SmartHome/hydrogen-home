@@ -7,6 +7,7 @@
 //!   {"t":"reg","kind":"entity","id":"...","removed":false}
 //!   {"t":"event","entity_id":"...","event":"...","data":{}}
 //!   {"t":"integration","name":"...","online":true}
+//!   {"t":"notify","title":"...","message":"..."}
 //!   {"t":"result","id":1,"ok":true,"results":[...]} | {"t":"result","id":1,"ok":false,"error":"..."}
 //!   {"t":"pong","id":1}
 //! Client -> server:
@@ -131,6 +132,9 @@ async fn session(app: AppState, socket: WebSocket) {
                 }
                 Ok(Event::Device { entity_id, event, data }) => {
                     outgoing = Some(json!({"t": "event", "entity_id": entity_id, "event": event, "data": data}).to_string());
+                }
+                Ok(Event::Notification { title, message }) => {
+                    outgoing = Some(json!({"t": "notify", "title": title, "message": message}).to_string());
                 }
                 Ok(Event::Integration { name, online }) => {
                     outgoing = Some(json!({"t": "integration", "name": name, "online": online}).to_string());

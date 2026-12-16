@@ -1,0 +1,153 @@
+# Generates docs/openapi.json. Run: python3 docs/gen_openapi.py docs/openapi.json
+import json, sys
+R = lambda name: {"$ref": f"#/components/schemas/{name}"}
+def body(schema, required=True): return {"required": required, "content": {"application/json": {"schema": schema}}}
+def ok(schema=None, desc="OK", code="200"):
+    r = {"description": desc}
+    if schema is not None: r["content"] = {"application/json": {"schema": schema}}
+    return {code: r}
+NOC = {"204": {"description": "No content"}}
+ERR = {"default": {"description": "Error", "content": {"application/json": {"schema": R("Error")}}}}
+def op(summary, tag, resp, req=None, params=None, public=False, desc=None):
+    o = {"summary": summary, "tags": [tag], "responses": {**resp, **ERR}}
+    if req: o["requestBody"] = req
+    if params: o["parameters"] = params
+    if public: o["security"] = []
+    if desc: o["description"] = desc
+    return o
+def p(name, desc="", schema=None, where="path", required=True):
+    return {"name": name, "in": where, "required": required, "description": desc, "schema": schema or {"type": "string"}}
+ID = [p("id")]
+arr = lambda s: {"type": "array", "items": s}
+obj = lambda props, req=None, extra=None: {"type": "object", "properties": props, **({"required": req} if req else {}), **(extra or {})}
+S = {"type": "string"}; I = {"type": "integer"}; N = {"type": "number"}; B = {"type": "boolean"}
+NS = {"type": ["string", "null"]}
+
+schemas = {
+ "Error": obj({"error": S}, ["error"]),
+ "User": obj({"id": I, "username": S, "display_name": S, "is_admin": B}),
+ "ApiToken": obj({"id": I, "name": S, "created_at": I, "last_used_at": {"type": ["integer", "null"]}}),
+ "Location": obj({"name": S, "latitude": N, "longitude": N, "elevation": N, "timezone": NS, "unit_system": {"enum": ["metric", "imperial"]}}, ["name", "latitude", "longitude"]),
+ "Floor": obj({"id": S, "name": S, "level": I, "icon": NS}),
+ "FloorInput": obj({"name": S, "level": I, "icon": NS}, ["name"]),
+ "Area": obj({"id": S, "name": S, "floor_id": NS, "icon": NS, "sort": I}),
+ "AreaInput": obj({"name": S, "floor_id": NS, "icon": NS, "sort": I}, ["name"]),
+ "Device": obj({"id": S, "integration": S, "unique_id": S, "name": S, "manufacturer": NS, "model": NS, "sw_version": NS, "area_id": NS, "created_at": I}),
+ "EntityKind": {"enum": ["light", "switch", "sensor", "binary_sensor", "climate", "cover", "lock", "media_player", "camera"]},
+ "Entity": obj({"id": S, "integration": S, "unique_id": S, "device_id": NS, "area_id": {"type": ["string", "null"], "description": "Explicit area"},
+   "area": {"type": ["string", "null"], "description": "Effective area: own, else the device's"},
+   "kind": R("EntityKind"), "name": S, "icon": NS, "device_class": NS, "unit": NS,
+   "capabilities": {"type": "object", "description": "Kind-specific features, see docs/protocol.md"}, "hidden": B, "created_at": I}),
+ "EntityPatch": obj({"name": S, "area_id": NS, "icon": NS, "hidden": B}),
+ "DevicePatch": obj({"name": S, "area_id": NS}),
+ "State": obj({"v": {"description": "State value (string, number or null)"}, "a": {"type": "object", "description": "Attributes"},
+   "c": {"type": "integer", "description": "last_changed, unix ms"}, "u": {"type": "integer", "description": "last_updated, unix ms"}}),
+ "StateDiff": obj({"v": {}, "a": {"type": "object", "description": "Changed or added attributes"}, "r": arr(S), "c": I, "u": I},
+   extra={"description": "Wire diff. Missing keys are unchanged; `r` lists removed attribute keys."}),
+ "Target": obj({"entity_id": {"oneOf": [S, arr(S)]}, "area_id": {"oneOf": [S, arr(S)]}}),
+ "ServiceCall": {"allOf": [R("Target"), obj({"data": {"type": "object", "description": "Service data, e.g. {\"brightness_pct\": 60}"}})]},
+ "CallResult": obj({"entity_id": S, "ok": B, "error": S}),
+ "Automation": obj({"id": S, "name": S, "description": NS, "enabled": B, "mode": {"enum": ["restart", "single", "queued", "parallel"]},
+   "triggers": arr({"type": "object", "description": "state | time | cron | sun | webhook | event, see docs/automations.md"}),
+   "conditions": arr({"type": "object", "description": "state | numeric | time | sun | presence | and | or | not"}),
+   "actions": arr({"type": "object", "description": "call | delay | wait | notify | scene | condition | lua"})}, ["name", "triggers", "actions"],
+   extra={"additionalProperties": True, "description": "Unknown keys are kept, so editors can store their own metadata."}),
+ "AutomationSummary": obj({"id": S, "config": R("Automation"), "last_triggered": {"type": ["integer", "null"]}, "running": I}),
+ "Trace": obj({"id": I, "started": I, "finished": {"type": ["integer", "null"]}, "trigger": {"type": "object"},
+   "outcome": {"enum": ["running", "ok", "error", "stopped", "cancelled", "skipped"]}, "error": S,
+   "steps": arr(obj({"index": I, "action": S, "at": I, "ok": B, "detail": S}))}),
+ "Scene": obj({"id": S, "name": S, "icon": NS, "created_at": I, "entities": {"type": "object", "additionalProperties": obj({"v": {}, "a": {"type": "object"}})}}),
+ "Series": obj({"entity_id": S, "resolution": {"enum": ["raw", "5m", "1h"]},
+   "points": arr(arr({})) | {"description": "raw: [ts, value]; 5m/1h: [ts, mean, min, max, last]"}}),
+}
+
+paths = {
+ "/api/health": {"get": op("Liveness and version", "system", ok(obj({"ok": B, "version": S, "uptime_s": I})), public=True)},
+ "/api/openapi.json": {"get": op("This document", "system", ok({"type": "object"}), public=True)},
+ "/metrics": {"get": op("Prometheus metrics", "system", {"200": {"description": "text/plain exposition format"}}, public=True)},
+ "/api/onboarding": {"get": op("Onboarding progress", "onboarding", ok(obj({"user_created": B, "location_set": B, "done": B})), public=True)},
+ "/api/onboarding/user": {"post": op("Create the first admin user", "onboarding", ok(obj({"user": R("User")}), "Created; sets the session cookie", "201"),
+     body(obj({"username": S, "password": S, "display_name": S}, ["username", "password"])), public=True, desc="Only allowed while no users exist (409 otherwise).")},
+ "/api/onboarding/complete": {"post": op("Mark onboarding finished", "onboarding", NOC)},
+ "/api/auth/login": {"post": op("Sign in", "auth", ok(obj({"user": R("User")}), "Signed in; sets the h2_session cookie"),
+     body(obj({"username": S, "password": S}, ["username", "password"])), public=True, desc="Rate limited per client: 10 failures per 5 minutes.")},
+ "/api/auth/logout": {"post": op("Sign out", "auth", NOC, public=True)},
+ "/api/auth/me": {"get": op("Current user", "auth", ok(R("User")))},
+ "/api/auth/password": {"post": op("Change password (signs out other sessions)", "auth", NOC, body(obj({"current": S, "new": S}, ["current", "new"])))},
+ "/api/auth/tokens": {
+   "get": op("List API tokens", "auth", ok(arr(R("ApiToken")))),
+   "post": op("Create a long-lived API token", "auth", ok(obj({"token": {"type": "string", "description": "Shown once"}, "meta": R("ApiToken")}), "Created", "201"), body(obj({"name": S}, ["name"])))},
+ "/api/auth/tokens/{id}": {"delete": op("Revoke an API token", "auth", NOC, params=[p("id", schema=I)])},
+ "/api/users": {
+   "get": op("List users (admin)", "auth", ok(arr(R("User")))),
+   "post": op("Create a user (admin)", "auth", ok(R("User"), "Created", "201"), body(obj({"username": S, "password": S, "display_name": S, "is_admin": B}, ["username", "password"])))},
+ "/api/config": {"get": op("Instance configuration", "config", ok(obj({"location": {"oneOf": [R("Location"), {"type": "null"}]}, "onboarded": B, "version": S})))},
+ "/api/config/location": {"put": op("Set home location (admin)", "config", ok(R("Location")), body(R("Location")))},
+ "/api/bootstrap": {"get": op("Everything the UI needs on load", "registry", ok(obj({"user": R("User"), "config": {"type": "object"},
+     "floors": arr(R("Floor")), "areas": arr(R("Area")), "devices": arr(R("Device")), "entities": arr(R("Entity")),
+     "states": {"type": "object", "additionalProperties": R("State")}, "services": {"type": "object", "additionalProperties": arr(S)}})))},
+ "/api/states": {"get": op("All current states", "state", ok({"type": "object", "additionalProperties": R("State")}))},
+ "/api/states/{id}": {"get": op("One entity's state", "state", ok(R("State")), params=ID)},
+ "/api/entities": {"get": op("List entities", "registry", ok(arr(R("Entity"))))},
+ "/api/entities/{id}": {
+   "get": op("Get an entity", "registry", ok(R("Entity")), params=ID),
+   "patch": op("Rename, move, hide an entity (admin)", "registry", ok(R("Entity")), body(R("EntityPatch")), ID),
+   "delete": op("Remove an entity (admin)", "registry", NOC, params=ID)},
+ "/api/devices": {"get": op("List devices", "registry", ok(arr(R("Device"))))},
+ "/api/devices/{id}": {
+   "patch": op("Rename or move a device (admin)", "registry", ok(R("Device")), body(R("DevicePatch")), ID),
+   "delete": op("Remove a device and its entities (admin)", "registry", NOC, params=ID)},
+ "/api/areas": {
+   "get": op("List areas (rooms)", "registry", ok(arr(R("Area")))),
+   "post": op("Create an area (admin)", "registry", ok(R("Area"), "Created", "201"), body(R("AreaInput")))},
+ "/api/areas/{id}": {
+   "put": op("Update an area (admin)", "registry", ok(R("Area")), body(R("AreaInput")), ID),
+   "delete": op("Delete an area (admin)", "registry", NOC, params=ID)},
+ "/api/floors": {
+   "get": op("List floors", "registry", ok(arr(R("Floor")))),
+   "post": op("Create a floor (admin)", "registry", ok(R("Floor"), "Created", "201"), body(R("FloorInput")))},
+ "/api/floors/{id}": {
+   "put": op("Update a floor (admin)", "registry", ok(R("Floor")), body(R("FloorInput")), ID),
+   "delete": op("Delete a floor (admin)", "registry", NOC, params=ID)},
+ "/api/services": {"get": op("Services per entity kind", "services", ok({"type": "object", "additionalProperties": arr(S)}))},
+ "/api/services/{domain}/{service}": {"post": op("Call a service", "services",
+     {**ok(obj({"results": arr(R("CallResult"))}), "All targets succeeded"), "207": {"description": "Some targets failed", "content": {"application/json": {"schema": obj({"results": arr(R("CallResult"))})}}}},
+     body(R("ServiceCall")), [p("domain", "Entity kind, e.g. light"), p("service", "e.g. turn_on, toggle, set_position")],
+     desc="Waits for the integration to acknowledge each command (5 s timeout). `toggle` is resolved by the core from current state. Light data accepts brightness (0-255), brightness_pct, color_temp_k, hs [h, s], transition (s).")},
+ "/api/history/{id}": {"get": op("Entity history", "history", ok(R("Series")), params=[p("id"),
+     p("start", "Unix ms, default 24 h before end", I, "query", False), p("end", "Unix ms, default now", I, "query", False),
+     p("resolution", "Force raw, 5m or 1h; default picks by age of start", {"enum": ["raw", "5m", "1h"]}, "query", False)])},
+ "/api/automations": {
+   "get": op("List automations", "automations", ok(arr(R("AutomationSummary")))),
+   "post": op("Create an automation (admin)", "automations", ok(R("AutomationSummary"), "Created", "201"), body(R("Automation")),
+     desc="The JSON is stored exactly as sent (plus its id), so visual and code editors round-trip without loss.")},
+ "/api/automations/validate": {"post": op("Check an automation without saving", "automations", ok(obj({"ok": B, "error": S})), body(R("Automation")))},
+ "/api/automations/{id}": {
+   "get": op("Get an automation", "automations", ok(R("AutomationSummary")), params=ID),
+   "put": op("Replace an automation (admin)", "automations", ok(R("AutomationSummary")), body(R("Automation")), ID),
+   "delete": op("Delete an automation (admin)", "automations", NOC, params=ID)},
+ "/api/automations/{id}/run": {"post": op("Run now", "automations", {"202": {"description": "Started"}}, body(obj({"skip_conditions": B}), False), ID)},
+ "/api/automations/{id}/traces": {"get": op("Last 10 runs with per-step results", "automations", ok(arr(R("Trace"))), params=ID)},
+ "/api/webhook/{id}": {"post": op("Fire webhook triggers", "automations", {"202": {"description": "At least one automation ran"}, "404": {"description": "No automation uses this webhook"}},
+     body({"type": "object"}, False), ID, public=True, desc="No session needed: the webhook id is the secret. The JSON body is available to the automation as trigger.data.")},
+ "/api/notifications": {"get": op("Recent notifications from automations", "automations", ok(arr(obj({"at": I, "title": NS, "message": S, "source": S}))))},
+ "/api/scenes": {
+   "get": op("List scenes", "scenes", ok(arr(R("Scene")))),
+   "post": op("Create a scene from the current state of entities (admin)", "scenes", ok(R("Scene"), "Created", "201"), body(obj({"name": S, "icon": NS, "entity_ids": arr(S)}, ["name", "entity_ids"])))},
+ "/api/scenes/{id}": {
+   "put": op("Replace a scene (admin)", "scenes", ok(R("Scene")), body(R("Scene")), ID),
+   "delete": op("Delete a scene (admin)", "scenes", NOC, params=ID)},
+ "/api/scenes/{id}/apply": {"post": op("Apply a scene", "scenes", ok(obj({"results": arr(R("CallResult"))})), body(obj({"transition": {"type": "number", "description": "Light fade in seconds"}}), False), ID)},
+ "/api/ws": {"get": op("WebSocket: state diffs and service calls", "state", {"101": {"description": "Switching protocols"}},
+     desc="See docs/websocket.md. Server sends hello, a snapshot, then coalesced diffs every 50 ms as {\"t\":\"s\",\"d\":{id: StateDiff|null}}.")},
+}
+
+spec = {
+ "openapi": "3.1.0",
+ "info": {"title": "Hydrogen API", "version": "0.1.0", "description": "Everything the Hydrogen UI does goes through this API. Authenticate with the h2_session cookie (from /api/auth/login) or `Authorization: Bearer h2_...` API tokens."},
+ "servers": [{"url": "/"}],
+ "security": [{"session": []}, {"bearer": []}],
+ "components": {"securitySchemes": {"session": {"type": "apiKey", "in": "cookie", "name": "h2_session"}, "bearer": {"type": "http", "scheme": "bearer"}}, "schemas": schemas},
+ "paths": paths,
+}
+json.dump(spec, open(sys.argv[1], "w"), indent=1)

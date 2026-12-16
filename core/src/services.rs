@@ -87,7 +87,7 @@ impl Hub {
 }
 
 /// Which entities a service call applies to.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct Target {
     #[serde(default, deserialize_with = "one_or_many")]
     pub entity_id: Vec<String>,

@@ -2,6 +2,7 @@
 
 pub mod api;
 pub mod auth;
+pub mod automation;
 pub mod config;
 pub mod db;
 pub mod demo;
@@ -12,7 +13,9 @@ pub mod model;
 pub mod mqtt;
 pub mod persist;
 pub mod registry;
+pub mod scenes;
 pub mod services;
+pub mod sun;
 pub mod supervisor;
 pub mod state;
 pub mod util;
@@ -61,6 +64,8 @@ pub struct App {
     pub bus: state::Bus,
     pub states: state::StateStore,
     pub registry: registry::Registry,
+    pub scenes: scenes::Scenes,
+    pub automations: Arc<automation::Engine>,
     pub hub: services::Hub,
     pub auth: auth::Auth,
     pub login_limiter: auth::LoginLimiter,
@@ -77,6 +82,7 @@ impl App {
         let restored = persist::restore(&db, &states).await?;
         let registry = registry::Registry::load(db.clone(), bus.clone()).await?;
         let auth = auth::Auth::new(db.clone()).await?;
+        let scenes = scenes::Scenes::load(db.clone()).await?;
         tracing::debug!(restored, entities = registry.entities().len(), "state restored");
         Ok(Arc::new(App {
             config,
@@ -84,6 +90,8 @@ impl App {
             bus,
             states,
             registry,
+            scenes,
+            automations: Arc::new(automation::Engine::new()),
             hub: services::Hub::default(),
             auth,
             login_limiter: auth::LoginLimiter::new(10, 5 * 60_000),
@@ -100,6 +108,9 @@ impl App {
         if self.config.demo {
             demo::setup(self).await?;
         }
+        let n = self.automations.load(self).await?;
+        self.automations.start(self);
+        tracing::debug!(automations = n, "automation engine started");
         if let Some(ep) = self.mqtt_endpoint()? {
             tokio::spawn(mqtt::run_bridge(self.clone(), ep.clone()));
             supervisor::spawn_all(self, &ep);
