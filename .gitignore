@@ -1,0 +1,41 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Frontend
+/web/node_modules/
+/web/.svelte-kit/
+/web/build/
+/web/test-results/
+/web/playwright-report/
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+
+# Runtime data
+/data/
+*.db
+*.db-shm
+*.db-wal
+*.h2backup
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+
+# AI tooling (never committed)
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+Agent.md
+.cursor/
+.cursorrules
+.aider*
+.copilot/
+.windsurf/
+.codeium/
