@@ -123,3 +123,33 @@ pub async fn apply_scene(State(app): State<AppState>, _u: CurrentUser, Path(id):
     let results = scenes::apply(&app, &id, body.and_then(|b| b.transition)).await?;
     Ok(Json(json!({"results": results})))
 }
+
+// ---- backups ----
+
+pub async fn backup(State(app): State<AppState>, _a: Admin) -> ApiResult<axum::response::Response> {
+    use axum::response::IntoResponse;
+    let data = crate::backup::create(&app).await?;
+    let name = format!("hydrogen-{}.h2backup", chrono::Local::now().format("%Y-%m-%d"));
+    Ok((
+        [
+            (axum::http::header::CONTENT_TYPE, "application/gzip".to_string()),
+            (axum::http::header::CONTENT_DISPOSITION, format!("attachment; filename=\"{name}\"")),
+        ],
+        data,
+    )
+        .into_response())
+}
+
+/// Stage an uploaded backup and restart to apply it.
+pub async fn restore(State(app): State<AppState>, _a: Admin, body: axum::body::Bytes) -> ApiResult<Json<Value>> {
+    let dir = app.config.data_dir.clone();
+    let data = body.to_vec();
+    tokio::task::spawn_blocking(move || crate::backup::stage(&dir, &data)).await.map_err(|e| ApiError::bad_request(e.to_string()))??;
+    app.restart.store(true, std::sync::atomic::Ordering::SeqCst);
+    let a = app.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        a.shutdown.trigger();
+    });
+    Ok(Json(json!({"restarting": true})))
+}

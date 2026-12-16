@@ -233,3 +233,36 @@ async fn configs_round_trip_verbatim() {
     assert_eq!(value(&app, HALL), "off");
     assert_eq!(call(&app, "DELETE", &format!("/api/automations/{id}"), Some(&c), None).await.0, StatusCode::NO_CONTENT);
 }
+
+#[tokio::test]
+async fn backup_round_trip() {
+    // A file database: SQLite would write VACUUM INTO of an in-memory database to memory too.
+    let data = std::env::temp_dir().join(format!("h2-backup-src-{}", std::process::id()));
+    std::fs::create_dir_all(&data).unwrap();
+    let config = Config { data_dir: data.clone(), mqtt: MqttMode::Disabled, ..Config::default() };
+    let app = App::new(config, db::open(&data.join("hydrogen.db")).await.unwrap()).await.unwrap();
+    app.start().await.unwrap();
+    call(&app, "POST", "/api/onboarding/user", None, Some(json!({"username": "a", "password": "password1"}))).await;
+    let c = LAST_COOKIE.with(|c| c.borrow().clone()).unwrap();
+    call(&app, "POST", "/api/areas", Some(&c), Some(json!({"name": "Attic"}))).await;
+    let req = Request::builder().uri("/api/backup").header(header::COOKIE, &c).body(Body::empty()).unwrap();
+    let res = api::router(app.clone()).oneshot(req).await.unwrap();
+    let status = res.status();
+    let archive = res.into_body().collect().await.unwrap().to_bytes();
+    assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&archive));
+
+    let dir = std::env::temp_dir().join(format!("h2-restore-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    hydrogen_core::backup::stage(&dir, &archive).unwrap();
+    assert!(hydrogen_core::backup::apply_staged(&dir).unwrap());
+    let restored = db::open(&dir.join("hydrogen.db")).await.unwrap();
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM areas WHERE id = 'attic'").fetch_one(&restored).await.unwrap();
+    assert_eq!(n, 1);
+    restored.close().await;
+    std::fs::remove_dir_all(&dir).unwrap();
+    std::fs::remove_dir_all(&data).ok();
+
+    // Only admins can export.
+    let (s, _, _) = call(&app, "GET", "/api/backup", None, None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+}

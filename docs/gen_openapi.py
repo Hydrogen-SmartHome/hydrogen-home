@@ -138,6 +138,10 @@ paths = {
    "put": op("Replace a scene (admin)", "scenes", ok(R("Scene")), body(R("Scene")), ID),
    "delete": op("Delete a scene (admin)", "scenes", NOC, params=ID)},
  "/api/scenes/{id}/apply": {"post": op("Apply a scene", "scenes", ok(obj({"results": arr(R("CallResult"))})), body(obj({"transition": {"type": "number", "description": "Light fade in seconds"}}), False), ID)},
+ "/api/backup": {"get": op("Download a backup (admin)", "system", {"200": {"description": "A .h2backup file (gzipped tar: manifest, SQLite snapshot, MQTT users)", "content": {"application/gzip": {}}}})},
+ "/api/backup/restore": {"post": op("Restore a backup (admin)", "system", ok(obj({"restarting": B})),
+     {"required": True, "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}},
+     desc="The archive is checked and staged, then Hydrogen restarts itself to apply it. The previous database is kept as hydrogen.before-restore-<time>.db.")},
  "/api/ws": {"get": op("WebSocket: state diffs and service calls", "state", {"101": {"description": "Switching protocols"}},
      desc="See docs/websocket.md. Server sends hello, a snapshot, then coalesced diffs every 50 ms as {\"t\":\"s\",\"d\":{id: StateDiff|null}}.")},
 }

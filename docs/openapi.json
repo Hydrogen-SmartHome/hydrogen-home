@@ -2941,6 +2941,79 @@
     ]
    }
   },
+  "/api/backup": {
+   "get": {
+    "summary": "Download a backup (admin)",
+    "tags": [
+     "system"
+    ],
+    "responses": {
+     "200": {
+      "description": "A .h2backup file (gzipped tar: manifest, SQLite snapshot, MQTT users)",
+      "content": {
+       "application/gzip": {}
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/backup/restore": {
+   "post": {
+    "summary": "Restore a backup (admin)",
+    "tags": [
+     "system"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "restarting": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/octet-stream": {
+       "schema": {
+        "type": "string",
+        "format": "binary"
+       }
+      }
+     }
+    },
+    "description": "The archive is checked and staged, then Hydrogen restarts itself to apply it. The previous database is kept as hydrogen.before-restore-<time>.db."
+   }
+  },
   "/api/ws": {
    "get": {
     "summary": "WebSocket: state diffs and service calls",

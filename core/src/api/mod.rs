@@ -178,6 +178,11 @@ pub fn router(app: AppState) -> Router {
         .route("/scenes", get(automations::list_scenes).post(automations::snapshot_scene))
         .route("/scenes/{id}", put(automations::update_scene).delete(automations::delete_scene))
         .route("/scenes/{id}/apply", post(automations::apply_scene))
+        .route("/backup", get(automations::backup))
+        .route(
+            "/backup/restore",
+            post(automations::restore).layer(axum::extract::DefaultBodyLimit::max(crate::backup::MAX_SIZE)),
+        )
         .route("/ws", get(ws::upgrade))
         .fallback(|| async { ApiError::not_found("no such endpoint") });
 

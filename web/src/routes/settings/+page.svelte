@@ -88,6 +88,30 @@
 			location.href = '/login';
 		});
 	};
+	let restoring = $state(false);
+	async function restore(e: Event) {
+		const input = e.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
+		if (!file || !confirm(`Restore ${file.name}? Everything changed since that backup will be replaced. Hydrogen restarts to apply it.`)) return;
+		restoring = true;
+		const res = await fetch('/api/backup/restore', { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: file });
+		if (!res.ok) {
+			restoring = false;
+			const body = await res.json().catch(() => ({}));
+			toast(`Couldn’t restore: ${body.error ?? res.statusText}`, 'error');
+			return;
+		}
+		// Wait for the restart, then reload into the restored home.
+		hub.disconnect();
+		await new Promise((r) => setTimeout(r, 1500));
+		for (let i = 0; i < 60; i++) {
+			if (await fetch('/api/health').then((r) => r.ok).catch(() => false)) break;
+			await new Promise((r) => setTimeout(r, 500));
+		}
+		location.href = '/';
+	}
+
 	async function signOut() {
 		await post('/auth/logout').catch(() => {});
 		hub.disconnect();
@@ -187,6 +211,20 @@
 			{/each}
 		</ul>
 	</section>
+
+	{#if admin}
+		<section class="rounded-[28px] bg-surface p-6 shadow-card" aria-labelledby="s-backup">
+			<h2 id="s-backup" class="text-lg font-semibold">Backup</h2>
+			<p class="mt-1 text-sm text-muted">One file with your rooms, devices, automations, scenes, users and history.</p>
+			<div class="mt-4 flex flex-wrap gap-2">
+				<a href="/api/backup" download class="flex h-11 items-center gap-2 rounded-xl bg-accent px-4 text-sm font-medium text-accent-ink"><Icon name="arrow-down" size={16} />Download backup</a>
+				<label class="flex h-11 cursor-pointer items-center gap-2 rounded-xl bg-surface-2 px-4 text-sm font-medium focus-within:ring-2 focus-within:ring-accent">
+					<Icon name="arrow-up" size={16} />{restoring ? 'Restoring…' : 'Restore from file'}
+					<input type="file" accept=".h2backup,application/gzip" class="sr-only" disabled={restoring} onchange={restore} />
+				</label>
+			</div>
+		</section>
+	{/if}
 
 	<section class="rounded-[28px] bg-surface p-6 shadow-card" aria-labelledby="s-account">
 		<h2 id="s-account" class="text-lg font-semibold">Account</h2>

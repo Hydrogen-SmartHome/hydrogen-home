@@ -3,6 +3,7 @@
 pub mod api;
 pub mod auth;
 pub mod automation;
+pub mod backup;
 pub mod config;
 pub mod db;
 pub mod demo;
@@ -71,6 +72,8 @@ pub struct App {
     pub login_limiter: auth::LoginLimiter,
     pub metrics: metrics::Metrics,
     pub shutdown: Shutdown,
+    /// Set when the process should re-execute itself after shutting down (restore).
+    pub restart: std::sync::atomic::AtomicBool,
     pub started: Instant,
 }
 
@@ -97,6 +100,7 @@ impl App {
             login_limiter: auth::LoginLimiter::new(10, 5 * 60_000),
             metrics: metrics::Metrics::default(),
             shutdown: Shutdown::new(),
+            restart: std::sync::atomic::AtomicBool::new(false),
             started: Instant::now(),
         }))
     }

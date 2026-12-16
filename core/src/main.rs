@@ -55,6 +55,9 @@ fn run_integration(name: &str) -> Result<()> {
 async fn run(config: Config) -> Result<()> {
     let t0 = Instant::now();
     std::fs::create_dir_all(&config.data_dir).with_context(|| format!("creating {}", config.data_dir.display()))?;
+    if hydrogen_core::backup::apply_staged(&config.data_dir).context("applying staged restore")? {
+        tracing::info!("restored from backup");
+    }
     let db = db::open(&config.db_path()).await.context("opening database")?;
     let bind = config.bind;
     let app = App::new(config, db).await?;
@@ -72,7 +75,10 @@ async fn run(config: Config) -> Result<()> {
     let shutdown_app = app.clone();
     axum::serve(listener, api::router(app.clone()).into_make_service_with_connect_info::<SocketAddr>())
         .with_graceful_shutdown(async move {
-            shutdown_signal().await;
+            tokio::select! {
+                _ = shutdown_signal() => {}
+                _ = shutdown_app.shutdown.cancelled() => {}
+            }
             tracing::info!("shutting down");
             shutdown_app.shutdown.trigger();
         })
@@ -80,7 +86,27 @@ async fn run(config: Config) -> Result<()> {
     // Give background tasks a moment to flush.
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
     app.db.close().await;
+    if app.restart.load(std::sync::atomic::Ordering::SeqCst) {
+        restart_self();
+    }
     Ok(())
+}
+
+/// Replace this process with a fresh copy of itself (used after a restore).
+fn restart_self() {
+    tracing::info!("restarting");
+    let exe = std::env::current_exe().expect("own executable");
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        let err = std::process::Command::new(&exe).args(&args).exec();
+        tracing::error!(error = %err, "restart failed; start Hydrogen again to finish the restore");
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = std::process::Command::new(&exe).args(&args).spawn();
+    }
 }
 
 async fn shutdown_signal() {
