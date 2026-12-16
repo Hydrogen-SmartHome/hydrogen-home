@@ -1,0 +1,149 @@
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { hub } from '$lib/hub.svelte';
+	import { ui, openControls, setTheme, getTheme } from '$lib/ui.svelte';
+	import { areaIcon, entityIcon, isActive, stateLabel, toggleable } from '$lib/format';
+	import { fuzzy } from '$lib/fuzzy';
+	import type { IconName } from '$lib/icons';
+	import Icon from './Icon.svelte';
+
+	interface Item {
+		id: string;
+		icon: IconName;
+		title: string;
+		detail: string;
+		hint?: string;
+		run: () => void;
+		keywords?: string;
+	}
+
+	let dialog: HTMLDialogElement;
+	let input = $state<HTMLInputElement>();
+	let query = $state('');
+	let active = $state(0);
+
+	$effect(() => {
+		if (ui.palette && !dialog.open) {
+			query = '';
+			active = 0;
+			dialog.showModal();
+			queueMicrotask(() => input?.focus());
+		} else if (!ui.palette && dialog.open) dialog.close();
+	});
+
+	const close = () => (ui.palette = false);
+
+	const items = $derived.by<Item[]>(() => {
+		const areaName = (id: string | null) => hub.areas.find((a) => a.id === id)?.name ?? 'No room';
+		const out: Item[] = [];
+		for (const e of Object.values(hub.entities)) {
+			if (e.hidden) continue;
+			const s = hub.states[e.id];
+			const can = toggleable(e) && s?.v !== 'unavailable';
+			const on = isActive(e, s);
+			out.push({
+				id: e.id,
+				icon: entityIcon(e, s),
+				title: e.name,
+				detail: `${areaName(e.area)} · ${stateLabel(e, s)}`,
+				hint: can ? (on ? 'Turn off' : 'Turn on') : 'Open',
+				keywords: `${areaName(e.area)} ${e.kind.replace('_', ' ')} ${e.device_class ?? ''}`,
+				run: () => {
+					if (can) hub.call(e.kind, on ? 'turn_off' : 'turn_on', e.id, {}, { v: on ? 'off' : 'on' });
+					else openControls(e);
+				}
+			});
+		}
+		for (const a of hub.areas) {
+			out.push({ id: `area:${a.id}`, icon: areaIcon(a.name, a.icon), title: a.name, detail: 'Room', hint: 'Go', run: () => goto(`/room/${a.id}`) });
+		}
+		const lightsOn = Object.values(hub.entities).filter((e) => e.kind === 'light' && hub.states[e.id]?.v === 'on').map((e) => e.id);
+		if (lightsOn.length) {
+			out.push({ id: 'act:lights-off', icon: 'moon', title: 'Turn off all lights', detail: `${lightsOn.length} on`, hint: 'Run', keywords: 'everything night', run: () => hub.call('light', 'turn_off', lightsOn, {}, { v: 'off' }) });
+		}
+		out.push(
+			{ id: 'nav:home', icon: 'home', title: 'Home', detail: 'All rooms', hint: 'Go', run: () => goto('/') },
+			{ id: 'nav:automations', icon: 'bot', title: 'Automations', detail: 'Page', hint: 'Go', run: () => goto('/automations') },
+			{ id: 'nav:settings', icon: 'settings', title: 'Settings', detail: 'Rooms, devices, account', hint: 'Go', run: () => goto('/settings') },
+			{ id: 'act:theme', icon: 'moon', title: 'Switch theme', detail: `Now: ${getTheme()}`, hint: 'Run', keywords: 'dark light mode appearance', run: () => setTheme(getTheme() === 'dark' ? 'light' : getTheme() === 'light' ? 'system' : 'dark') }
+		);
+		return out;
+	});
+
+	const results = $derived.by(() => {
+		if (!query.trim()) {
+			// Without a query: things that are on first, then rooms.
+			return items.filter((i) => i.id.startsWith('act:') || i.id.startsWith('area:') || (hub.entities[i.id] && isActive(hub.entities[i.id], hub.states[i.id]))).slice(0, 12);
+		}
+		return items
+			.map((i) => ({ i, s: Math.max(fuzzy(query, i.title), fuzzy(query, `${i.title} ${i.keywords ?? ''}`) - 50) }))
+			.filter((x) => x.s >= 0)
+			.sort((a, b) => b.s - a.s)
+			.slice(0, 12)
+			.map((x) => x.i);
+	});
+
+	function key(e: KeyboardEvent) {
+		if (e.key === 'ArrowDown') active = (active + 1) % Math.max(1, results.length);
+		else if (e.key === 'ArrowUp') active = (active - 1 + results.length) % Math.max(1, results.length);
+		else if (e.key === 'Enter') {
+			const r = results[active];
+			if (r) {
+				close();
+				r.run();
+			}
+		} else return;
+		e.preventDefault();
+	}
+</script>
+
+<dialog
+	bind:this={dialog}
+	onclose={close}
+	onclick={(e) => e.target === dialog && close()}
+	aria-label="Command palette"
+	class="mx-auto mt-[12vh] w-[calc(100%-1.5rem)] max-w-xl overflow-hidden rounded-3xl bg-surface p-0 text-ink shadow-pop backdrop:bg-black/30 backdrop:backdrop-blur-[2px]"
+>
+	<div class="flex items-center gap-3 border-b border-line px-4">
+		<Icon name="search" class="text-muted" />
+		<input
+			bind:this={input}
+			bind:value={query}
+			oninput={() => (active = 0)}
+			onkeydown={key}
+			placeholder="Search devices, rooms and actions"
+			class="h-14 w-full bg-transparent text-base outline-none placeholder:text-faint"
+			role="combobox"
+			aria-expanded="true"
+			aria-controls="palette-list"
+			aria-activedescendant={results[active] ? `pal-${results[active].id}` : undefined}
+			aria-autocomplete="list"
+		/>
+		<kbd class="hidden rounded-md border border-line px-1.5 py-0.5 text-xs text-muted sm:block">esc</kbd>
+	</div>
+	<ul id="palette-list" role="listbox" aria-label="Results" class="max-h-[50vh] overflow-y-auto p-2">
+		{#each results as r, i (r.id)}
+			<li
+				id="pal-{r.id}"
+				role="option"
+				aria-selected={i === active}
+				class="flex cursor-pointer items-center gap-3 rounded-2xl px-3 py-2.5 {i === active ? 'bg-surface-2' : ''}"
+				onpointermove={() => (active = i)}
+				onclick={() => {
+					close();
+					r.run();
+				}}
+				onkeydown={() => {}}
+			>
+				<span class="grid size-9 place-items-center rounded-xl bg-surface-2 text-muted"><Icon name={r.icon} size={18} /></span>
+				<span class="min-w-0 flex-1">
+					<span class="block truncate font-medium">{r.title}</span>
+					<span class="block truncate text-sm text-muted">{r.detail}</span>
+				</span>
+				{#if i === active && r.hint}<span class="text-xs font-medium text-muted">{r.hint} ↵</span>{/if}
+			</li>
+		{:else}
+			<li class="px-3 py-8 text-center text-sm text-muted">Nothing matches “{query}”</li>
+		{/each}
+	</ul>
+</dialog>
