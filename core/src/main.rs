@@ -16,6 +16,7 @@ fn main() -> Result<()> {
             println!("hydrogen {}", env!("CARGO_PKG_VERSION"));
             return Ok(());
         }
+        Some("integration") => return run_integration(args.get(1).map(String::as_str).unwrap_or("")),
         _ => {}
     }
     let config = Config::from_args(args)?;
@@ -37,6 +38,17 @@ fn init_logging(json: bool) {
         b.json().init();
     } else {
         b.init();
+    }
+}
+
+/// Entry point for bundled integrations, started as child processes by the supervisor.
+fn run_integration(name: &str) -> Result<()> {
+    init_logging(std::env::var("H2_LOG_JSON").is_ok());
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+    match name {
+        h2_mqtt_discovery::NAME => rt.block_on(h2_mqtt_discovery::run(h2_mqtt_discovery::Settings::from_env())),
+        h2_example::NAME => rt.block_on(h2_example::run(hydrogen_sdk::Options::from_env(h2_example::NAME))),
+        other => anyhow::bail!("unknown integration {other:?}; bundled: {}, {}", h2_mqtt_discovery::NAME, h2_example::NAME),
     }
 }
 

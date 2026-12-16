@@ -9,9 +9,11 @@ pub mod history;
 pub mod integration;
 pub mod metrics;
 pub mod model;
+pub mod mqtt;
 pub mod persist;
 pub mod registry;
 pub mod services;
+pub mod supervisor;
 pub mod state;
 pub mod util;
 pub mod web;
@@ -98,6 +100,35 @@ impl App {
         if self.config.demo {
             demo::setup(self).await?;
         }
+        if let Some(ep) = self.mqtt_endpoint()? {
+            tokio::spawn(mqtt::run_bridge(self.clone(), ep.clone()));
+            supervisor::spawn_all(self, &ep);
+        } else if !self.config.integrations.is_empty() {
+            tracing::warn!("MQTT is disabled; bundled integrations will not run");
+        }
         Ok(())
+    }
+
+    /// Start the embedded broker if configured and return how to reach the broker.
+    fn mqtt_endpoint(&self) -> Result<Option<mqtt::Endpoint>> {
+        use config::MqttMode;
+        Ok(match &self.config.mqtt {
+            MqttMode::Disabled => None,
+            MqttMode::External { host, port, username, password } => Some(mqtt::Endpoint {
+                host: host.clone(),
+                port: *port,
+                username: username.clone(),
+                password: password.clone(),
+            }),
+            MqttMode::Embedded { bind } => {
+                let users = mqtt::load_users(&self.config.data_dir)?;
+                let core_pw = users.get(mqtt::CORE_USER).cloned();
+                let auth = if self.config.mqtt_anonymous { None } else { Some(users) };
+                mqtt::start_broker(*bind, auth)?;
+                let host = if bind.ip().is_unspecified() { "127.0.0.1".to_string() } else { bind.ip().to_string() };
+                tracing::info!(addr = %bind, anonymous = self.config.mqtt_anonymous, "embedded MQTT broker listening");
+                Some(mqtt::Endpoint { host, port: bind.port(), username: Some(mqtt::CORE_USER.into()), password: core_pw })
+            }
+        })
     }
 }

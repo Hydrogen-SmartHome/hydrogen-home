@@ -22,10 +22,16 @@ docs/                     protocol and API docs
 # build the frontend once (Node is only needed at build time)
 cd web && pnpm install && pnpm build && cd ..
 
-# run
-cargo run --release -- --data ./data
+# run, with the Zigbee2MQTT/Tasmota/ESPHome bridge
+cargo run --release -- --data ./data --integration mqtt-discovery
 # open http://localhost:8123
+
+# or try it with a virtual home
+cargo run --release -- --data ./demo-data --demo
 ```
+
+`hydrogen --help` lists all options. The embedded MQTT broker listens on 1883; its users are
+in `data/mqtt_users.json` (see [protocol](docs/protocol.md#broker-access)).
 
 ## Architecture
 

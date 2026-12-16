@@ -14,7 +14,7 @@ use tokio_tungstenite::tungstenite::Message;
 use tower::ServiceExt;
 
 async fn app(demo: bool) -> Arc<App> {
-    let config = Config { demo, persist_interval_ms: 50, ..Config::default() };
+    let config = Config { demo, persist_interval_ms: 50, mqtt: hydrogen_core::config::MqttMode::Disabled, ..Config::default() };
     let app = App::new(config, db::open_memory().await.unwrap()).await.unwrap();
     app.start().await.unwrap();
     app

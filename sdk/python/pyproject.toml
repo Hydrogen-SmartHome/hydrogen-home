@@ -1,0 +1,14 @@
+[project]
+name = "hydrogen-sdk"
+version = "0.1.0"
+description = "Write Hydrogen smart home integrations in Python"
+requires-python = ">=3.9"
+dependencies = ["paho-mqtt>=2.0"]
+license = { text = "Apache-2.0" }
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["hydrogen_sdk"]

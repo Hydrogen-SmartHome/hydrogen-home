@@ -106,7 +106,8 @@ pub fn normalize_state(kind: EntityKind, value: Value) -> Result<Value, String> 
                 Ok(n) if n.is_finite() => Ok(number(n)),
                 _ => Ok(Value::String(s)),
             },
-            Value::Number(_) | Value::Null => Ok(value),
+            Value::Number(n) => Ok(n.as_f64().filter(|f| f.is_finite()).map(number).unwrap_or(Value::Null)),
+            Value::Null => Ok(value),
             Value::Bool(b) => Ok(Value::Bool(b)),
             other => Err(format!("sensor state must be a scalar, got {other}")),
         },
@@ -224,6 +225,7 @@ mod tests {
         assert!(normalize_state(EntityKind::Light, json!("dim")).is_err());
         assert_eq!(normalize_state(EntityKind::Sensor, json!("21.5")).unwrap(), json!(21.5));
         assert_eq!(normalize_state(EntityKind::Sensor, json!("20")).unwrap(), json!(20));
+        assert_eq!(normalize_state(EntityKind::Sensor, json!(20.0)).unwrap(), json!(20));
         assert_eq!(normalize_state(EntityKind::Sensor, json!("cloudy")).unwrap(), json!("cloudy"));
         assert_eq!(normalize_state(EntityKind::Cover, json!("unavailable")).unwrap(), json!("unavailable"));
         assert_eq!(normalize_state(EntityKind::Lock, json!(null)).unwrap(), json!("unknown"));

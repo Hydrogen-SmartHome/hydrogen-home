@@ -21,6 +21,8 @@ pub struct Config {
     pub data_dir: PathBuf,
     pub bind: SocketAddr,
     pub mqtt: MqttMode,
+    /// Let clients connect to the embedded broker without credentials.
+    pub mqtt_anonymous: bool,
     pub demo: bool,
     pub log_json: bool,
     /// Serve the UI from this directory instead of the embedded copy (development).
@@ -39,6 +41,7 @@ impl Default for Config {
             data_dir: PathBuf::from("data"),
             bind: "0.0.0.0:8123".parse().unwrap(),
             mqtt: MqttMode::Embedded { bind: "0.0.0.0:1883".parse().unwrap() },
+            mqtt_anonymous: false,
             demo: false,
             log_json: false,
             web_dir: None,
@@ -64,6 +67,8 @@ OPTIONS:
   --mqtt-url <host:port>   use an external broker instead            [H2_MQTT_URL]
   --mqtt-user <name>       external broker username                   [H2_MQTT_USER]
   --mqtt-password <pw>     external broker password                   [H2_MQTT_PASSWORD]
+  --mqtt-anonymous         allow broker clients without credentials
+                           (users otherwise come from <data>/mqtt_users.json)
   --no-mqtt                disable MQTT entirely
   --integration <name>     run a bundled integration (repeatable)     [H2_INTEGRATIONS, comma separated]
   --demo                   add a virtual demo home
@@ -102,6 +107,7 @@ impl Config {
                 "--mqtt-user" => mqtt_user = Some(val()?),
                 "--mqtt-password" => mqtt_pw = Some(val()?),
                 "--no-mqtt" => no_mqtt = true,
+                "--mqtt-anonymous" => c.mqtt_anonymous = true,
                 "--integration" => c.integrations.push(val()?),
                 "--demo" => c.demo = true,
                 "--web-dir" => c.web_dir = Some(val()?.into()),

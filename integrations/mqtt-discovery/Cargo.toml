@@ -1,8 +1,12 @@
 [package]
 name = "h2-mqtt-discovery"
+description = "Bridges Zigbee2MQTT, Tasmota and ESPHome MQTT discovery into Hydrogen"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+
+[lib]
+name = "h2_mqtt_discovery"
 
 [dependencies]
 hydrogen-sdk = { path = "../../sdk/rust" }
@@ -10,4 +14,6 @@ tokio = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
 anyhow = { workspace = true }
+rumqttc = { workspace = true }
