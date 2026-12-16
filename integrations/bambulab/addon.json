@@ -1,0 +1,34 @@
+{
+  "name": "Bambu Lab",
+  "description": "Monitor print progress and temperatures. Verify the LAN address before trusting the first connection.",
+  "command": "python3",
+  "args": [
+    "bambu.py"
+  ],
+  "fields": [
+    {
+      "key": "BAMBU_HOST",
+      "label": "Printer IP or hostname",
+      "kind": "text",
+      "required": true
+    },
+    {
+      "key": "BAMBU_SERIAL",
+      "label": "Serial number",
+      "kind": "text",
+      "required": true
+    },
+    {
+      "key": "BAMBU_ACCESS_CODE",
+      "label": "LAN access code",
+      "kind": "password",
+      "required": true
+    },
+    {
+      "key": "BAMBU_NAME",
+      "label": "Printer name",
+      "kind": "text",
+      "required": false
+    }
+  ]
+}
