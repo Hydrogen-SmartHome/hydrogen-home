@@ -1,4 +1,6 @@
 <script lang="ts">
+	import HomeEditor from '$lib/components/HomeEditor.svelte';
+	import { emptyLayout, ordered, readLayout, sections } from '$lib/homeLayout';
 	import Fryers from '$lib/components/Fryers.svelte';
 	import SigenHouse from "$lib/components/SigenHouse.svelte";
 	import { people } from '$lib/people.svelte';
@@ -19,6 +21,15 @@
 	const unassigned = $derived(Object.values(hub.entities).filter((e) => !e.area && !e.hidden));
 	const visible = $derived(Object.values(hub.entities).filter(e => !e.hidden && (floor === null || areas.some(a => a.id === e.area))));
 	const all = $derived(roomSummary(visible, hub.states));
+	const storageKey = $derived('h2.home.layout.' + hub.user?.id);
+	let layout = $state(emptyLayout());
+	$effect(() => { layout = readLayout(storageKey); });
+	const roomCards = $derived.by(() => {
+		const byId = new Map(areas.map(a => [a.id, a]));
+		return ordered(layout.rooms, [...byId.keys()])
+			.filter(id => !layout.hidden.includes('rooms:' + id)).map(id => byId.get(id)!);
+	});
+	const order = $derived(ordered(layout.sections, Object.keys(sections)));
 	let category = $state('');
 	function matches(e: Entity) {
 		const state = hub.states[e.id]?.v;
@@ -62,11 +73,12 @@
 
 <section class="dashboard-marker relative isolate mb-7 flex min-h-56 flex-col items-start justify-center overflow-hidden rounded-[28px] p-5 sm:p-8">
 	<Horizon />
+	{#if !ui.kiosk}<HomeEditor bind:layout {storageKey} />{/if}
 	{#if ui.kiosk}
 		<div class="text-[88px] leading-none font-semibold tracking-tight tabular">{now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
 		<div class="mt-2 text-xl font-medium text-muted">{now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</div>
 	{:else}
-		<p class="mb-1 text-sm font-semibold opacity-75">{now.toLocaleDateString([], {weekday:'long', month:'long', day:'numeric'})}</p>
+		<p class="mb-1 pr-12 text-sm font-semibold opacity-75 sm:pr-24">{now.toLocaleDateString([], {weekday:'long', month:'long', day:'numeric'})}</p>
 		<h1 class="max-w-[85%] text-[clamp(1.75rem,4vw,2.65rem)] leading-tight font-bold tracking-tight [overflow-wrap:anywhere]">{greeting(now)}{people.current ? `, ${people.current.name}` : hub.user ? `, ${hub.user.display_name}` : ''}</h1>
 	{/if}
 	{#if people.current && people.enabled}
@@ -102,16 +114,9 @@
 	</div>
 {/if}
 
-{#if !term && !category && floor === null}<Fryers />{/if}
-{#if hub.config?.sigenergy && !term && !category && floor === null}<SigenHouse home />{/if}
-<a href="/household" class="mb-5 flex min-h-14 items-center gap-3 rounded-2xl bg-surface px-4 shadow-card">
-	<Icon name="layers" class="text-accent" /><span class="font-semibold">Household</span>
-	<span class="ml-auto text-right text-sm text-muted">Helpers &amp; shopping list</span><Icon name="chevron-right" size={16}/>
-</a>
-<HomeShortcuts {visible} />
-
+{#snippet roomSection()}
 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-	<h2 class="text-2xl font-bold tracking-tight">{category || (term ? 'Results' : 'Rooms')}</h2>
+	<h2 class="text-2xl font-bold tracking-tight">{category || (term ? 'Results' : layout.hidden.includes('sections:rooms') ? 'Devices' : 'Rooms')}</h2>
 {#if visible.length || query}
 	<label class="flex min-w-0 flex-1 items-center bg-surface shadow-card sm:max-w-80 gap-2 rounded-2xl px-4 text-tile-ink focus-within:ring-2 focus-within:ring-accent">
 		<Icon name="search" size={18} />
@@ -133,10 +138,12 @@
 	{:else}
 		<p role="status" class="py-6 text-center text-muted">No matching devices{floor === null ? '' : ' on this floor'}.</p>
 	{/each}
-{:else if areas.length}
-	
-	<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 {areas.length > 4 || areas.length === 3 ? 'lg:grid-cols-3' : ''}">
-		{#each areas as area (area.id)}
+{:else if layout.hidden.includes('sections:rooms') || (areas.length && !roomCards.length)}
+	<p class="text-sm text-muted">Room cards are hidden. Search for a device or edit the dashboard to show them.</p>
+{:else if roomCards.length}
+
+	<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 {roomCards.length > 4 || roomCards.length === 3 ? 'lg:grid-cols-3' : ''}">
+		{#each roomCards as area (area.id)}
 			<RoomCard {area} />
 		{/each}
 	</div>
@@ -149,16 +156,37 @@
 	</div>
 {/if}
 
-{#if !term && !category && floor === null && unassigned.length}
+{#if !term && !category && floor === null && unassigned.length && !layout.hidden.includes('sections:rooms')}
 	<a href="/room/unassigned" class="glass mt-3 flex items-center gap-3 rounded-[20px] p-4 text-tile-ink transition active:scale-[0.99]">
 		<Icon name="layers" />
 		<span class="flex-1">{unassigned.length} {unassigned.length === 1 ? 'device' : 'devices'} without a room</span>
 		<Icon name="chevron-right" size={18} />
 	</a>
 {/if}
+{/snippet}
 
-
-<HomeInsights {visible} />
+{#each order as section (section)}
+	{#if section === 'rooms'}
+		{#if !layout.hidden.includes('sections:rooms') || visible.length || term || category}
+			{@render roomSection()}
+		{/if}
+	{:else if !layout.hidden.includes('sections:' + section)}
+		{#if section === 'fryers' && !term && !category && floor === null}
+			<Fryers />
+		{:else if section === 'energy' && hub.config?.sigenergy && !term && !category && floor === null}
+			<SigenHouse home />
+		{:else if section === 'household'}
+			<a href="/household" class="mb-5 flex min-h-14 items-center gap-3 rounded-2xl bg-surface px-4 shadow-card">
+				<Icon name="layers" class="text-accent" /><span class="font-semibold">Household</span>
+				<span class="ml-auto text-right text-sm text-muted">Helpers &amp; shopping list</span><Icon name="chevron-right" size={16}/>
+			</a>
+		{:else if section === 'shortcuts'}
+			<HomeShortcuts {visible} />
+		{:else if section === 'insights'}
+			<HomeInsights {visible} />
+		{/if}
+	{/if}
+{/each}
 
 <style>
 	:global(.wallpaper:has(main .dashboard-marker)) { --wallpaper: var(--bg); }

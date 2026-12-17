@@ -1,0 +1,31 @@
+import { expect, test } from '@playwright/test';
+
+test('edit Home sections and rooms, cancel and reset @phone', async ({ page }) => {
+	await page.addInitScript(() => localStorage.setItem('h2.picker', '0'));
+	await page.goto('/login');
+	await page.getByLabel('Username').fill('ada');
+	await page.getByLabel('Password').fill('correct horse battery');
+	const button = (name: string) => page.getByRole('button', { name, exact: true });
+	await button('Sign in').click();
+	const edit = button('Edit dashboard');
+	const room = page.getByRole('link', { name: /^Living Room,/ }).first();
+	await expect(room).toBeVisible();
+	await edit.click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByLabel('Living Room', { exact: true }).uncheck();
+	await button('Move Household down').click();
+	await expect(dialog.locator('ul').first().locator('li').nth(3)).toContainText('Household');
+	await button('Save').click();
+	await expect(room).toHaveCount(0);
+	await page.reload();
+	await edit.click();
+	await expect(dialog.getByLabel('Living Room', { exact: true })).not.toBeChecked();
+	await expect(dialog.locator('ul').first().locator('li').nth(3)).toContainText('Household');
+	await button('Reset layout').click();
+	await button('Cancel').click();
+	await expect(room).toHaveCount(0);
+	await edit.click();
+	await button('Reset layout').click();
+	await button('Save').click();
+	await expect(room).toBeVisible();
+});
