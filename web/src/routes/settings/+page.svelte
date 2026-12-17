@@ -8,6 +8,7 @@
 	import { toast } from '$lib/toast.svelte';
 	import { areaIcon, relativeTime } from '$lib/format';
 	import { brandIcon } from '$lib/brands';
+	import HouseEditor from '$lib/components/HouseEditor.svelte';
 	import Marketplace from '$lib/components/Marketplace.svelte';
 	import Addons from '$lib/components/Addons.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -216,6 +217,10 @@
 						</div>
 					{/snippet}
 					{@render card('Appearance', appearance, 'Automatic follows your device’s light or dark setting.')}
+					{#if admin}
+						{#snippet house()}<HouseEditor />{/snippet}
+						{@render card('Dashboard house', house, 'Updates the Home and Energy artwork for everyone. Your original 3D file stays unchanged.')}
+					{/if}
 					{#snippet kiosk()}
 						<a href="/?kiosk" class="flex items-center gap-2 text-[15px] font-medium text-accent"><Icon name="maximize" size={16} />Open wall-panel mode</a>
 					{/snippet}

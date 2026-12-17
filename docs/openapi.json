@@ -2852,6 +2852,73 @@
     ]
    }
   },
+  "/api/house/design": {
+   "get": {
+    "summary": "Shared dashboard house design or null",
+    "tags": [
+     "system"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": [
+          "object",
+          "null"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "summary": "Save house design or reset with null (admin)",
+    "tags": [
+     "system"
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": [
+         "object",
+         "null"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/house/{file}": {
    "get": {
     "summary": "Get private energy dashboard house assets",

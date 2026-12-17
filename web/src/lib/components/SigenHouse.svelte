@@ -1,10 +1,17 @@
 <script lang="ts">
+	import HouseArt from './HouseArt.svelte';
+	import { originalPaths, type Design } from '$lib/house';
+	let design = $state<Design|null>(null);
 	import { onMount } from 'svelte';
 	import { hub } from '$lib/hub.svelte';
 	let {home=false}:{home?:boolean}=$props();
 	let model = $state<{ credit: string; paths: string[] } | null>(null);
 	onMount(() => {
 		const controller = new AbortController();
+		fetch('/api/house/design', { signal: controller.signal })
+			.then(response => response.ok ? response.json() : null)
+			.then(data => design = data)
+			.catch(() => design = null);
 		fetch('/api/house/house.json', { signal: controller.signal })
 			.then(response => response.ok ? response.json() : null)
 			.then(data => {
@@ -28,12 +35,12 @@
 	const battery=$derived(number('battery')??0);
 	const soc=$derived(number('soc'));
 	const paths=$derived([
-		{d:'M750 475 L750 607 Q750 648 698 660 L510 713', power:number('solar')},
-		{d:'M510 756 L631 866',power:number('home')},
-		{d:'M481 787 L481 825',power:battery},
-		{d:'M665 921 V1030 Q665 1070 710 1085 L1010 1180',power:-grid},
-		{d:'M704 877 H795 Q840 877 840 823 V728 Q840 692 892 680 L1010 630',power:number('home')},
-		{d:'M444 747 H326 Q296 747 273 728 L130 688',power:number('ev')}
+		{d:originalPaths[0], power:number('solar')},
+		{d:originalPaths[1],power:number('home')},
+		{d:originalPaths[2],power:battery},
+		{d:originalPaths[3],power:-grid},
+		{d:originalPaths[4],power:number('home')},
+		{d:originalPaths[5],power:number('ev')}
 	]);
 </script>
 
@@ -44,12 +51,16 @@
 				<div><span>Solar</span><strong>{watts('solar')}</strong></div>
 				<div class="text-right"><span>Home</span><strong>{watts('home')}</strong></div>
 			</div>
-			<div class="relative">
-				<img width="1280" height="1280" src={model ? '/api/house/house.webp' : '/assets/sigen-home.webp'} onerror={() => model = null} alt="Home with solar panels and battery"  />
+			<div class="relative artwork">
+				{#if design?.mode==='builder'}
+					<HouseArt {design}/>
+				{:else}
+					<img width="1280" height="1280" src={design?.image || (model ? '/api/house/house.webp' : '/assets/sigen-home.webp')} onerror={() => {design=null;model=null}} alt="Home energy diagram"/>
+				{/if}
 				<svg class="absolute inset-0 size-full" viewBox="0 0 1280 1280" fill="none" stroke-linecap="round" aria-hidden="true">
 					{#each paths as path, i}
-						{@const d = model?.paths[i] ?? path.d}
-						{#if path.power}
+						{@const d = design?.paths[i] ?? model?.paths[i] ?? path.d}
+						{#if path.power && d && !(design?.mode==='builder' && ((i===0 && !design.features[0]) || (i===5 && !design.features[2] && !design.features[3])))}
 							<path {d} stroke="#15272b" stroke-width="14" opacity=".8"/>
 							<path {d} stroke="#63f5d5" stroke-width="6" opacity=".55"/>
 							<path {d} stroke="#baffee" stroke-width="10" stroke-dasharray="34 92" class="flow" class:reverse={path.power<0}/>
@@ -69,7 +80,7 @@
 			</header>
 			{#if model}
 				<div class="text-xs text-slate-300">
-					<a href="/api/house/house.glb" download="house.glb">Download 3D house (.glb)</a>
+					<a href="/api/house/house.glb" download="house.glb">Download original 3D house (.glb)</a>
 					{model.credit}
 				</div>
 			{/if}
@@ -95,7 +106,8 @@
 	.sigen { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); align-items:center; gap:4%; background:radial-gradient(ellipse at 30% 40%,#414855,transparent 65%),#161b22; color:white; padding:24px; border-radius:26px; font-variant-numeric:tabular-nums; }
 	.scene {width:100%; max-width:440px; margin:auto}
 	.readings,header {display:flex; justify-content:space-between; gap:8px; align-items:center}
-	img {display:block; width:100%; margin:-6% 0}
+	.artwork {margin:-6% 0}
+	img {display:block; width:100%}
 	span {color:#ced6e2;font-weight:500;font-size:.84rem}
 	strong {display:block;font-size:clamp(1rem,2vw,1.35rem);letter-spacing:-.02em}
 	.info {display:grid; gap:12px}

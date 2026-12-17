@@ -1,6 +1,7 @@
 //! HTTP API: REST under /api, WebSocket at /api/ws, metrics at /metrics, UI everywhere else.
 
 mod actions;
+mod house;
 mod automations;
 mod rest;
 mod ws;
@@ -151,6 +152,7 @@ pub fn router(app: AppState) -> Router {
         .route("/addons", get(crate::addons::list))
         .route("/addons/{id}", put(crate::addons::toggle))
         .route("/health", get(rest::health))
+        .route("/house/design", get(house::read).put(house::save))
         .route("/house/{file}", get(house_asset))
         .route("/openapi.json", get(|| async { ([(header::CONTENT_TYPE, "application/json")], OPENAPI) }))
         .route("/onboarding", get(rest::onboarding_status))

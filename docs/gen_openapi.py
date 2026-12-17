@@ -125,6 +125,9 @@ paths = {
  "/api/marketplace/{id}": {"post": op("Install a disabled add-on (admin)", "system", ok(arr(R("Addon"))), body(obj({"digest": S}, ["digest"])), ID)},
  "/api/addons": {"get": op("List local add-ons (admin)", "system", ok(arr(R("Addon"))))},
  "/api/addons/{id}": {"put": op("Enable or disable an add-on (admin)", "system", ok(arr(R("Addon"))), body(obj({"enabled": B}, ["enabled"])), ID)},
+ "/api/house/design": {
+   "get": op("Shared dashboard house design or null", "system", ok({"type":["object","null"]})),
+   "put": op("Save house design or reset with null (admin)", "system", NOC, body({"type":["object","null"]}))},
  "/api/house/{file}": {"get": op("Get private energy dashboard house assets", "system",
      {"200": {"description": "Power flow paths and attribution (null when absent), rendered image or 3D model",
               "content": {"application/json": {}, "image/webp": {}, "model/gltf-binary": {}}}},
