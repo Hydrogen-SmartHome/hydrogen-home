@@ -12,6 +12,7 @@
 	import CommandPalette from '$lib/components/CommandPalette.svelte';
 	import Toasts from '$lib/components/Toasts.svelte';
 	import Icon from '$lib/components/Icon.svelte';
+	import { location } from '$lib/location.svelte';
 
 	let { children }: { children: Snippet } = $props();
 	const bare = $derived(page.url.pathname.startsWith('/login') || page.url.pathname.startsWith('/onboarding'));
@@ -25,6 +26,8 @@
 		if (!controlOpen) ui.control = null;
 	});
 	const controlled = $derived(ui.control ? (hub.entities[ui.control.id] ?? ui.control) : null);
+	const people = $derived(Object.values(hub.entities).filter((e) => e.integration === 'presence' && e.capabilities?.person));
+	const peopleHome = $derived(people.filter((e) => hub.states[e.id]?.v === 'home').length);
 
 	async function boot() {
 		const path = page.url.pathname;
@@ -37,6 +40,7 @@
 			if (!ob.user_created) return goto('/onboarding', { replaceState: true });
 			await hub.load();
 			if (!hub.config?.onboarded && hub.user?.is_admin) return goto('/onboarding', { replaceState: true });
+			location.start();
 		} catch (e) {
 			if (e instanceof ApiError && e.status === 401) {
 				return goto(`/login?next=${encodeURIComponent(path + page.url.search)}`, { replaceState: true });
@@ -120,6 +124,14 @@
 						</a>
 					{/each}
 				</nav>
+				<a
+					href="/people"
+					class="flex h-9 items-center gap-1.5 rounded-full bg-surface-2/80 px-3 text-[13px] font-medium transition hover:bg-surface-3 {page.url.pathname.startsWith('/people') ? 'text-ink' : 'text-muted'}"
+					aria-label={people.length ? `People: ${peopleHome} of ${people.length} home` : 'People'}
+				>
+					<Icon name="users" size={17} />
+					{#if people.length}<span class="tabular">{peopleHome}/{people.length}</span>{/if}
+				</a>
 				<button
 					class="grid size-9 place-items-center rounded-full bg-surface-2/80 text-ink transition hover:bg-surface-3 sm:flex sm:h-9 sm:w-auto sm:gap-2 sm:px-3.5 sm:text-[13px] sm:text-muted"
 					onclick={() => (ui.palette = true)}

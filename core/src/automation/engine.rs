@@ -333,6 +333,10 @@ impl Engine {
     }
 
     fn presence_sensors(app: &App) -> Vec<String> {
+        // With people set up, the household sensor is the answer.
+        if let Some(id) = crate::presence::Presence::household_sensor(app) {
+            return vec![id];
+        }
         app.registry
             .entities()
             .into_iter()

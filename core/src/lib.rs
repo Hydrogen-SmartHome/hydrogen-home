@@ -15,6 +15,7 @@ pub mod metrics;
 pub mod model;
 pub mod mqtt;
 pub mod persist;
+pub mod presence;
 pub mod registry;
 pub mod scenes;
 pub mod services;
@@ -70,6 +71,7 @@ pub struct App {
     pub states: state::StateStore,
     pub registry: registry::Registry,
     pub scenes: scenes::Scenes,
+    pub presence: presence::Presence,
     pub automations: Arc<automation::Engine>,
     pub hub: services::Hub,
     pub auth: auth::Auth,
@@ -90,6 +92,7 @@ impl App {
         let registry = registry::Registry::load(db.clone(), bus.clone()).await?;
         let auth = auth::Auth::new(db.clone()).await?;
         let scenes = scenes::Scenes::load(db.clone()).await?;
+        let presence = presence::Presence::load(&db).await?;
         tracing::debug!(restored, entities = registry.entities().len(), "state restored");
         Ok(Arc::new(App {
             addon_endpoint: Default::default(),
@@ -100,6 +103,7 @@ impl App {
             states,
             registry,
             scenes,
+            presence,
             automations: Arc::new(automation::Engine::new()),
             hub: services::Hub::default(),
             auth,
@@ -122,6 +126,7 @@ impl App {
         let endpoint = self.mqtt_endpoint()?;
         addons::start(self, endpoint.clone());
         self.automations.start(self);
+        tokio::spawn(presence::run(self.clone()));
         tracing::debug!(automations = n, "automation engine started");
         if let Some(ep) = endpoint {
             tokio::spawn(mqtt::run_bridge(self.clone(), ep.clone()));
