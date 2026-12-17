@@ -4,7 +4,7 @@ A lightweight, self-hosted smart home platform. Local-first, one binary, a UI th
 
 **Targets:** idle RSS under 50 MB on a Raspberry Pi 4 / Zero 2 W, cold start under 2 s, initial JS bundle under 150 KB gzipped.
 
-Control devices with [Apple Home and Siri](integrations/homekit/README.md) using the optional HomeKit bridge.
+Control devices with [Apple Home and Siri](https://github.com/Hydrogen-SmartHome/hydrogen-addons/tree/main/addons/homekit) using the optional HomeKit bridge.
 
 ## Layout
 
@@ -19,8 +19,8 @@ web/                      SvelteKit frontend, compiled and embedded into the bin
 docs/                     protocol and API docs
 ```
 
-Optional [Jellyfin and Audiobookshelf integrations](integrations/media/README.md) add playback controls and audiobook progress sensors.
-Monitor 3D prints locally with the [Bambu Lab bridge](integrations/bambulab/README.md).
+Optional [Jellyfin and Audiobookshelf integrations](https://github.com/Hydrogen-SmartHome/hydrogen-addons/tree/main/shared) add playback controls and audiobook progress sensors.
+Monitor 3D prints locally with the [Bambu Lab bridge](https://github.com/Hydrogen-SmartHome/hydrogen-addons/tree/main/addons/bambulab).
 
 ## Quick start
 
@@ -106,9 +106,9 @@ Apache-2.0
 
 ## Local add-ons
 
-Browse and install add-ons in Settings. See [GitHub marketplace setup and publishing](marketplace/README.md).
+Browse and install [official add-ons](https://github.com/Hydrogen-SmartHome/hydrogen-addons) in Settings. Read the [documentation](https://github.com/Hydrogen-SmartHome/hydrogen-docs) or create a package from the [add-on template](https://github.com/Hydrogen-SmartHome/hydrogen-addon-template). See [GitHub marketplace setup and publishing](marketplace/README.md).
 
-Admins can configure installed bridges in **Settings → Add-ons**. Choose **Set up**, enter connection details and select **Save and enable**. Use **Edit** to update a running bridge. Changing a server address or printer serial requires re-entering the credential. Disabling preserves settings. Credentials are stored in the Hydrogen database and may be included in backups. Protect both. See the [Apple Home setup guide](integrations/homekit/README.md) for the first bundled example.
+Admins can configure installed bridges in **Settings → Add-ons**. Choose **Set up**, enter connection details and select **Save and enable**. Use **Edit** to update a running bridge. Changing a server address or printer serial requires re-entering the credential. Disabling preserves settings. Credentials are stored in the Hydrogen database and may be included in backups. Protect both. See the [Apple Home setup guide](https://github.com/Hydrogen-SmartHome/hydrogen-addons/tree/main/addons/homekit) for pairing instructions.
 
 Hydrogen scans the integrations directory relative to its working directory on startup. Set H2_ADDONS_DIR to override this path. Install each trusted add-on and its dependencies in a separate subdirectory. Its name is the persistent ID and can contain ASCII letters, numbers, underscores and hyphens. For example, integrations/weather/addon.json could contain
 

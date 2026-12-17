@@ -50,3 +50,9 @@ GEMINI.md
 .morphy/
 
 /.venv/
+
+# Local marketplace installs and legacy shared media bridge
+/integrations/*
+!/integrations/example/
+!/integrations/lan/
+!/integrations/mqtt-discovery/

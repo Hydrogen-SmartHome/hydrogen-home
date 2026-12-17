@@ -35,40 +35,49 @@ fn parse(bytes: &[u8]) -> anyhow::Result<BTreeMap<String, Package>> {
     Ok(packages)
 }
 
+const OFFICIAL: &str = "Hydrogen-SmartHome/hydrogen-addons";
+const SNAPSHOT: &[u8] = include_bytes!("../../../marketplace/catalog.json");
+
+async fn download(repo: &str) -> anyhow::Result<Vec<u8>> {
+    anyhow::ensure!(
+        repo.split('/').count() == 2 && repo.split('/').all(valid),
+        "Expected GitHub owner/repository"
+    );
+    let url = format!("https://github.com/{repo}/releases/download/marketplace/catalog.json");
+    let output = Command::new("curl")
+        .args([
+            "-q",
+            "-fsSL",
+            "--proto",
+            "=https",
+            "--max-time",
+            "20",
+            "--max-filesize",
+            "2097152",
+            &url,
+        ])
+        .kill_on_drop(true)
+        .output()
+        .await?;
+    anyhow::ensure!(
+        output.status.success() && output.stdout.len() <= 2097152,
+        "Could not download the GitHub marketplace release"
+    );
+    Ok(output.stdout)
+}
+
 async fn load() -> anyhow::Result<(String, String, BTreeMap<String, Package>)> {
+    let bundled = || ("Bundled catalog".to_owned(), SNAPSHOT.to_vec());
     let (source, bytes) = match std::env::var("H2_MARKETPLACE_REPO") {
+        Ok(repo) if repo == "bundled" => bundled(),
         Ok(repo) => {
-            anyhow::ensure!(
-                repo.split('/').count() == 2 && repo.split('/').all(valid),
-                "Expected GitHub owner/repository"
-            );
-            let url =
-                format!("https://github.com/{repo}/releases/download/marketplace/catalog.json");
-            let output = Command::new("curl")
-                .args([
-                    "-q",
-                    "-fsSL",
-                    "--proto",
-                    "=https",
-                    "--max-time",
-                    "20",
-                    "--max-filesize",
-                    "2097152",
-                    &url,
-                ])
-                .kill_on_drop(true)
-                .output()
-                .await?;
-            anyhow::ensure!(
-                output.status.success() && output.stdout.len() <= 2097152,
-                "Could not download the GitHub marketplace release"
-            );
-            (repo, output.stdout)
+            let bytes = download(&repo).await?;
+            (repo, bytes)
         }
-        Err(_) => (
-            "Bundled catalog".into(),
-            include_bytes!("../../../marketplace/catalog.json").to_vec(),
-        ),
+        Err(_) => match download(OFFICIAL).await {
+            Ok(bytes) if parse(&bytes).is_ok() => (OFFICIAL.to_owned(), bytes),
+            _ => bundled(),
+        },
     };
     Ok((
         source,
@@ -111,6 +120,42 @@ fn unpack(root: &std::path::Path, id: &str, package: Package) -> anyhow::Result<
         let _ = fs::remove_dir_all(stage);
     }
     Ok(result?)
+}
+
+// Restore previously configured bridges after upgrading from tracked source directories.
+// Only use the embedded packages and never overwrite existing files or pairing data.
+pub(super) async fn migrate(root: &std::path::Path, db: &crate::db::Db) -> anyhow::Result<()> {
+    if crate::db::kv_get(db, "addons.migrated").await?.is_some() {
+        return Ok(());
+    }
+    for (id, package) in parse(SNAPSHOT)? {
+        let dir = root.join(&id);
+        if dir.join("addon.json").exists()
+            || crate::db::kv_get(db, &format!("addon:{id}"))
+                .await?
+                .is_none()
+        {
+            continue;
+        }
+        if !dir.exists() {
+            unpack(root, &id, package)?;
+        } else if !dir.is_symlink() && package.files.keys().all(|name| !dir.join(name).exists()) {
+            // HomeKit installations can retain node_modules and pairing after a Git update.
+            for (name, data) in &package.files {
+                if name != "addon.json" {
+                    std::io::Write::write_all(
+                        &mut fs::File::create_new(dir.join(name))?,
+                        data.as_bytes(),
+                    )?;
+                }
+            }
+            std::io::Write::write_all(
+                &mut fs::File::create_new(dir.join("addon.json"))?,
+                package.files["addon.json"].as_bytes(),
+            )?;
+        }
+    }
+    crate::db::kv_set(db, "addons.migrated", "1").await
 }
 
 pub async fn install(

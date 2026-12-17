@@ -1,6 +1,0 @@
-{
-  "name": "Uptime log",
-  "description": "Record Hydrogen availability and response times every minute in uptime.csv. Requires Python 3 and the default local port.",
-  "command": "python3",
-  "args": ["uptime.py"]
-}

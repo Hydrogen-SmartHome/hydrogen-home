@@ -55,7 +55,7 @@
 				{#if catalog.source.includes('/')}
 					<a class="underline" href={'https://github.com/' + catalog.source} target="_blank" rel="noreferrer">GitHub · {catalog.source}</a>
 				{:else}
-					Bundled catalog · Set H2_MARKETPLACE_REPO to connect GitHub.
+					Offline catalog · Bundled with Hydrogen
 				{/if}
 			</p>
 			<input class="mt-4 h-11 w-full rounded-xl bg-surface-2 px-4" aria-label="Search add-ons" placeholder="Search add-ons" bind:value={query} />

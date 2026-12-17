@@ -64,7 +64,11 @@ fn root_dir() -> PathBuf {
 }
 
 pub async fn discover(config: &Config, db: &crate::db::Db) -> anyhow::Result<Registry> {
-    let addons = discover_in(config, root_dir());
+    let root = root_dir();
+    if let Err(error) = marketplace::migrate(&root, db).await {
+        tracing::warn!(%error, "could not migrate local add-ons");
+    }
+    let addons = discover_in(config, root);
     for (id, addon) in &addons {
         if !addon.manifest.fields.is_empty() {
             let settings: Settings = crate::db::kv_get_json(db, &format!("addon:{id}"))
@@ -139,7 +143,10 @@ async fn run(app: Arc<App>, id: String, ep: Option<crate::mqtt::Endpoint>) {
             }
         }
         let started = Instant::now();
-        let python = matches!(id.as_str(), "jellyfin" | "audiobookshelf" | "bambulab" | "homeassistant");
+        let python = matches!(
+            id.as_str(),
+            "jellyfin" | "audiobookshelf" | "bambulab" | "homeassistant"
+        );
         let venv = std::env::current_dir()
             .unwrap_or_default()
             .join(".venv/bin/python");
@@ -361,8 +368,17 @@ mod tests {
         let app = App::new(config.clone(), db::open_memory().await.unwrap())
             .await
             .unwrap();
-        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../integrations");
-        *app.addons.write().unwrap() = discover_in(&config, root);
+        let root = std::env::temp_dir().join(format!("addon-settings-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        db::kv_set(&app.db, "addon:jellyfin", "{}").await.unwrap();
+        sqlx::query("DELETE FROM kv WHERE key='addons.migrated'")
+            .execute(&app.db)
+            .await
+            .unwrap();
+        marketplace::migrate(&root, &app.db).await.unwrap();
+        assert!(root.join("jellyfin/bridge.py").is_file());
+        *app.addons.write().unwrap() = discover_in(&config, root.clone());
+        fs::remove_dir_all(root).unwrap();
         let save = |url: &str, token: &str| {
             let values = Values::from([
                 ("JELLYFIN_URL".into(), url.into()),

@@ -1,1 +1,0 @@
-{"private":true,"type":"module","scripts":{"start":"node bridge.js","test":"node --test"},"dependencies":{"hap-nodejs":"^0.14.3"}}
