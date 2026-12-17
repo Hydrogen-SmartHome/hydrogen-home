@@ -56,3 +56,8 @@ GEMINI.md
 !/integrations/example/
 !/integrations/lan/
 !/integrations/mqtt-discovery/
+!/integrations/zigbee/
+!/integrations/matter/
+/integrations/*/.venv/
+/integrations/zigbee/zigbee.db*
+/integrations/matter/storage/

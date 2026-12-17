@@ -1,0 +1,10 @@
+{
+  "name": "Zigbee",
+  "description": "Pair Zigbee lights and sensors directly with a USB coordinator, no Zigbee2MQTT needed.",
+  "command": "python3",
+  "args": ["zigbee.py"],
+  "fields": [
+    {"key": "ZIGBEE_DEVICE", "label": "Coordinator serial port", "kind": "text", "required": true},
+    {"key": "ZIGBEE_RADIO", "label": "Radio type: znp, ezsp or deconz", "kind": "text", "required": false}
+  ]
+}

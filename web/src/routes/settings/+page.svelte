@@ -283,6 +283,9 @@
 					{/snippet}
 					{@render card('', rooms, 'Deleting a room keeps its devices; they move to “without a room”.')}
 				{:else if shown.id === 'devices'}
+					{#if admin}
+						<a class="inline-block font-medium text-accent" href="/devices/add">Add devices</a>
+					{/if}
 					<input bind:value={filter} placeholder="Search devices" aria-label="Filter devices" class="{field} w-full bg-surface shadow-card" />
 					{#snippet deviceList()}
 						<ul class="divide-y divide-line">

@@ -1,0 +1,7 @@
+# Python 3.12 or newer
+zigpy>=2.5
+zigpy-znp>=1.1
+bellows>=1.3
+zigpy-deconz>=1.1
+zha-quirks>=2.5
+paho-mqtt>=2.0

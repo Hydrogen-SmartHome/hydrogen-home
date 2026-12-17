@@ -143,14 +143,22 @@ async fn run(app: Arc<App>, id: String, ep: Option<crate::mqtt::Endpoint>) {
             }
         }
         let started = Instant::now();
-        let python = matches!(
-            id.as_str(),
-            "jellyfin" | "audiobookshelf" | "bambulab" | "homeassistant"
-        );
+        let python = addon.manifest.command.starts_with("python")
+            || matches!(
+                id.as_str(),
+                "jellyfin" | "audiobookshelf" | "bambulab" | "homeassistant"
+            );
+        // An add-on's own environment (for its dependencies) wins over the shared one.
+        let own_venv = std::env::current_dir()
+            .unwrap_or_default()
+            .join(&addon.dir)
+            .join(".venv/bin/python");
         let venv = std::env::current_dir()
             .unwrap_or_default()
             .join(".venv/bin/python");
-        let mut command = if python && venv.is_file() {
+        let mut command = if python && own_venv.is_file() {
+            Command::new(own_venv)
+        } else if python && venv.is_file() {
             Command::new(venv)
         } else {
             Command::new(&addon.manifest.command)
