@@ -106,7 +106,7 @@
 					aria-label="Main"
 					class="chrome fixed inset-x-0 bottom-0 z-30 flex border-t border-line/60 pb-[env(safe-area-inset-bottom)] sm:static sm:z-auto sm:mr-2 sm:gap-0.5 sm:rounded-full sm:border-0 sm:bg-surface-2/80 sm:p-0.5 sm:pb-0.5 sm:backdrop-filter-none"
 				>
-					{#each [{ href: '/', label: 'Home', icon: 'home' }, { href: '/automations', label: 'Automations', icon: 'bot' }, { href: '/settings', label: 'Settings', icon: 'settings' }] as const as t (t.href)}
+					{#each [{ href: '/', label: 'Home', icon: 'home' }, { href: '/automations', label: 'Automations', icon: 'bot' }, { href: '/energy', label: 'Energy', icon: 'zap' }, { href: '/settings', label: 'Settings', icon: 'settings' }] as const as t (t.href)}
 						{@const current = t.href === '/' ? page.url.pathname === '/' || page.url.pathname.startsWith('/room') : page.url.pathname.startsWith(t.href)}
 						<a
 							href={t.href}

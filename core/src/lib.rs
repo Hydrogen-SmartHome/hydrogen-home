@@ -8,6 +8,7 @@ pub mod backup;
 pub mod config;
 pub mod db;
 pub mod demo;
+pub mod energy;
 pub mod history;
 pub mod integration;
 pub mod metrics;
