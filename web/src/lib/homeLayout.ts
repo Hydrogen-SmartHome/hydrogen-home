@@ -24,3 +24,10 @@ export function readLayout(key: string): Layout {
 	} catch { /* Invalid or blocked storage. */ }
 	return emptyLayout();
 }
+
+export function reordered(ids: string[], from: string, to: string) {
+	const next = [...ids];
+	const start = ids.indexOf(from), end = ids.indexOf(to);
+	if (start >= 0 && end >= 0) next.splice(end, 0, ...next.splice(start, 1));
+	return next;
+}

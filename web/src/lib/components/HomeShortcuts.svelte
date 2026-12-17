@@ -5,26 +5,24 @@
 	import { toast } from '$lib/toast.svelte';
 	import { openControls } from '$lib/ui.svelte';
 	import type { Entity } from '$lib/types';
+	import { reordered } from '$lib/homeLayout';
+	import EditableCard from './EditableCard.svelte';
 	import EntityTile from './EntityTile.svelte';
 	import Sheet from './Sheet.svelte';
 	import Icon from './Icon.svelte';
 
-	let { visible }: { visible: Entity[] } = $props();
+	let { visible, pins = $bindable(), dashboardEditing }: { visible: Entity[]; pins:string[]; dashboardEditing:boolean } = $props();
 	type Scene = { id: string; name: string };
 	let scenes = $state<Scene[]>([]);
 	let running = $state('');
 	let failures = $state<string[]>([]);
-	let pins = $state<string[]>([]);
+
 	let editing = $state(false);
 	const key = () => 'h2.favorites.' + hub.user?.id;
 	const favorites = $derived(pins.flatMap(id => visible.filter(e => e.id === id)));
 	const room = (e: Entity) => hub.areas.find(a => a.id === e.area)?.name ?? 'Without a room';
 
 	onMount(() => {
-		try {
-			const stored = JSON.parse(localStorage.getItem(key()) ?? '[]');
-			if (Array.isArray(stored)) pins = [...new Set(stored.filter(id => typeof id === 'string'))];
-		} catch { /* Storage may be disabled. */ }
 		get<Scene[]>('/scenes').then(data => scenes = data).catch(() => toast('Could not load scenes', 'error'));
 	});
 
@@ -60,13 +58,16 @@
 	<section class="mb-5">
 		<div class="flex items-center justify-between">
 			<h2 class="section-title">Favorites</h2>
-			<button class="min-h-11 px-2 text-sm font-semibold text-accent" onclick={() => editing = true}>
+			<button disabled={dashboardEditing} class="min-h-11 px-2 text-sm font-semibold text-accent" onclick={() => editing = true}>
 				{favorites.length ? 'Edit favorites' : 'Add favorites'}
 			</button>
 		</div>
-		<div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+		<div class="grid grid-cols-2 {dashboardEditing ? 'gap-x-3 gap-y-8 mt-5' : 'gap-2.5'} sm:grid-cols-3 lg:grid-cols-4">
 			{#each favorites as entity (entity.id)}
-				<EntityTile {entity} onopen={openControls} />
+				<EditableCard group="favorites" id={entity.id} label={entity.name} editing={dashboardEditing}
+					move={(a,b) => pins = reordered(pins,a,b)} remove={() => pins = pins.filter(id => id !== entity.id)}>
+					<EntityTile {entity} onopen={openControls} />
+				</EditableCard>
 			{/each}
 		</div>
 	</section>
@@ -99,7 +100,7 @@
 		<div class="flex gap-2 overflow-x-auto pb-2">
 			{#each scenes as scene (scene.id)}
 				<button class="flex h-11 shrink-0 items-center gap-2 rounded-full bg-surface px-4 text-sm font-semibold shadow-card disabled:opacity-60"
-					disabled={!!running} onclick={() => apply(scene)}>
+					disabled={dashboardEditing || !!running} onclick={() => apply(scene)}>
 					<Icon name="play" size={16} class="text-accent" />
 					{scene.name}{running === scene.id ? '…' : ''}
 				</button>
