@@ -1,5 +1,6 @@
 <script lang="ts">
 	import SigenHouse from "$lib/components/SigenHouse.svelte";
+	import { people } from '$lib/people.svelte';
 	import { hub } from '$lib/hub.svelte';
 	import EntityTile from '$lib/components/EntityTile.svelte';
 	import { ui, openControls } from '$lib/ui.svelte';
@@ -65,7 +66,10 @@
 		<div class="mt-2 text-xl font-medium text-muted">{now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</div>
 	{:else}
 		<p class="mb-1 text-sm font-semibold opacity-75">{now.toLocaleDateString([], {weekday:'long', month:'long', day:'numeric'})}</p>
-		<h1 class="max-w-[85%] text-[clamp(1.75rem,4vw,2.65rem)] leading-tight font-bold tracking-tight [overflow-wrap:anywhere]">{greeting(now)}{hub.user ? `, ${hub.user.display_name}` : ''}</h1>
+		<h1 class="max-w-[85%] text-[clamp(1.75rem,4vw,2.65rem)] leading-tight font-bold tracking-tight [overflow-wrap:anywhere]">{greeting(now)}{people.current ? `, ${people.current.name}` : hub.user ? `, ${hub.user.display_name}` : ''}</h1>
+	{/if}
+	{#if people.current && people.enabled}
+		<button class="chrome mt-3 flex h-8 items-center rounded-full px-3.5 text-[13px] font-semibold text-tile-ink transition active:scale-95" onclick={() => people.reset()}>Not {people.current.name}?</button>
 	{/if}
 	<div class="mt-5 flex max-w-full flex-wrap gap-2" aria-live="polite">
 		{#each summary as part (part.label)}

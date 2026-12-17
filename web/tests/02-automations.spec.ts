@@ -79,7 +79,7 @@ test.describe.serial('automations', () => {
 		await page.goto('/automations');
 		await page.getByRole('button', { name: 'New scene' }).click();
 		await page.getByLabel('Name').fill('Reading');
-		await page.getByText('Floor Lamp').click();
+		await page.locator('#main').getByText('Floor Lamp').click();
 		await page.getByRole('button', { name: 'Save scene with 1 device' }).click();
 		await expect(page.getByRole('button', { name: 'Activate Reading' })).toBeVisible();
 		await page.getByRole('button', { name: 'Activate Reading' }).click();

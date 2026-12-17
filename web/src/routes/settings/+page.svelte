@@ -11,6 +11,7 @@
 	import Marketplace from '$lib/components/Marketplace.svelte';
 	import Addons from '$lib/components/Addons.svelte';
 	import Icon from '$lib/components/Icon.svelte';
+	import { people } from '$lib/people.svelte';
 
 	let theme = $state<Theme>(getTheme());
 	let newRoom = $state('');
@@ -219,6 +220,30 @@
 						<a href="/?kiosk" class="flex items-center gap-2 text-[15px] font-medium text-accent"><Icon name="maximize" size={16} />Open wall-panel mode</a>
 					{/snippet}
 					{@render card('Wall panel', kiosk, 'A big clock and your rooms, with the screen kept awake. Good for a tablet on the wall.')}
+					{#snippet picker()}
+						<label class="flex items-center gap-3">
+							<span class="flex-1 text-[15px]">Ask who’s here when the dashboard opens</span>
+							<input type="checkbox" role="switch" class="sr-only" checked={people.enabled} onchange={(e) => people.setEnabled((e.currentTarget as HTMLInputElement).checked)} />
+							<span aria-hidden="true" class="relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors duration-200 {people.enabled ? 'bg-switch' : 'bg-surface-3'}">
+								<span class="absolute top-[2px] size-[27px] rounded-full bg-white shadow-[0_3px_8px_rgb(0_0_0/0.15),0_3px_1px_rgb(0_0_0/0.06)] transition-[left] duration-200 {people.enabled ? 'left-[22px]' : 'left-[2px]'}"></span>
+							</span>
+						</label>
+						<label class="mt-3 flex items-center gap-3 border-t border-line pt-3 {people.enabled ? '' : 'opacity-50'}">
+							<span class="flex-1 text-[15px]">Back to the picker after</span>
+							<input
+								type="number"
+								min="1"
+								max="240"
+								value={people.minutes}
+								disabled={!people.enabled}
+								aria-label="Minutes before returning to the picker"
+								class="{field} h-9 w-20 text-right tabular"
+								onchange={(e) => people.setMinutes(Number((e.currentTarget as HTMLInputElement).value))}
+							/>
+							<span class="text-[15px] text-muted">min</span>
+						</label>
+					{/snippet}
+					{@render card('Who’s here', picker, people.list.length ? 'Counts minutes without anyone touching the screen. Applies to this device only.' : 'Add the people who live here on the People page first.')}
 				{:else if shown.id === 'rooms'}
 					{#snippet rooms()}
 						<ul class="divide-y divide-line">
