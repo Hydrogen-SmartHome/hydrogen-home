@@ -80,7 +80,6 @@
 			</header>
 			{#if model}
 				<div class="text-xs text-slate-300">
-					<a href="/api/house/house.glb" download="house.glb">Download original 3D house (.glb)</a>
 					{model.credit}
 				</div>
 			{/if}
