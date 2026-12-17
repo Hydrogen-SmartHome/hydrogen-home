@@ -24,6 +24,7 @@ S = {"type": "string"}; I = {"type": "integer"}; N = {"type": "number"}; B = {"t
 NS = {"type": ["string", "null"]}
 
 schemas = {
+ "Sigenergy": obj({"host":{"type":"string","format":"ipv4"},"port":{"type":"integer","minimum":1,"maximum":65535},"charger":{"type":["integer","null"],"minimum":1,"maximum":246},"enabled":B},["host","port","enabled"]),
  "Addon": obj({"id": S, "name": S, "description": S, "enabled": B, "status": S}),
  "Error": obj({"error": S}, ["error"]),
  "User": obj({"id": I, "username": S, "display_name": S, "is_admin": B}),
@@ -79,6 +80,8 @@ paths = {
    "devices": arr(obj({"entity_id": S, "name": S, "kwh": N, "cost": {"type": ["number", "null"]}, "series": arr(N)}))})),
    params=[p("period", where="query", required=False, schema={"enum": ["day", "week", "month", "year"]}), p("date", "YYYY-MM-DD, default today", where="query", required=False)],
    desc="Usage is the sum of increases between meter readings. A drop below 90% of the previous reading is a meter reset.")},
+ "/api/sigenergy": {"get":op("Read Sigenergy connection settings (admin)","energy",ok({"anyOf":[R("Sigenergy"),{"type":"null"}]})),
+   "put":op("Test and save local Sigenergy settings (admin)","energy",ok(R("Sigenergy")),body(R("Sigenergy")))},
  "/api/energy/config": {"get": op("Read the energy meter setup", "energy", ok(R("EnergyConfig"))),
    "put": op("Choose energy meters and prices (admin)", "energy", ok(R("EnergyConfig")), body(R("EnergyConfig")))},
  "/api/energy/meters": {"get": op("Sensors that can be energy meters", "energy", ok(arr(obj({"entity_id": S, "name": S, "unit": S, "device_class": NS}))))},

@@ -21,6 +21,7 @@ pub mod presence;
 pub mod registry;
 pub mod scenes;
 pub mod services;
+pub mod sigenergy;
 pub mod sun;
 pub mod supervisor;
 pub mod state;
@@ -65,6 +66,7 @@ impl Default for Shutdown {
 }
 
 pub struct App {
+    pub sigenergy: sigenergy::Plant,
     pub addon_endpoint: std::sync::OnceLock<Option<mqtt::Endpoint>>,
     pub addons: std::sync::RwLock<addons::Registry>,
     pub helper_write: tokio::sync::Mutex<()>,
@@ -98,6 +100,7 @@ impl App {
         let presence = presence::Presence::load(&db).await?;
         tracing::debug!(restored, entities = registry.entities().len(), "state restored");
         Ok(Arc::new(App {
+            sigenergy: sigenergy::Plant::load(&db).await?,
             addon_endpoint: Default::default(),
             helper_write: Default::default(),
             addons: std::sync::RwLock::new(addons::discover(&config, &db).await?),
@@ -130,6 +133,7 @@ impl App {
         let endpoint = self.mqtt_endpoint()?;
         addons::start(self, endpoint.clone());
         self.automations.start(self);
+        tokio::spawn(sigenergy::run(self.clone()));
         household::start(self.clone());
         tokio::spawn(presence::run(self.clone()));
         tracing::debug!(automations = n, "automation engine started");

@@ -179,6 +179,7 @@ pub fn router(app: AppState) -> Router {
         .route("/services", get(rest::list_services))
         .route("/services/{domain}/{service}", post(rest::call_service))
         .route("/history/{id}", get(rest::history))
+        .route("/sigenergy", get(crate::sigenergy::get).put(crate::sigenergy::save))
         .route("/energy", get(crate::energy::get_report))
         .route("/energy/config", get(crate::energy::get_config).put(crate::energy::put_config))
         .route("/energy/meters", get(crate::energy::candidates))

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SigenSetup from "./SigenSetup.svelte";
 	import AddonBadge from './AddonBadge.svelte';
 	import { onMount } from 'svelte';
 	import { get, put } from '$lib/api';
@@ -60,6 +61,7 @@
 	}
 </script>
 
+<SigenSetup />
 <section class="rounded-[20px] bg-surface p-4 shadow-card sm:p-5" aria-labelledby="s-addons">
 	<h3 id="s-addons" class="text-[15px] font-semibold">Installed <span class="ml-1 font-normal text-muted tabular">{addons.length || ''}</span></h3>
 	{#if message}<p class="mt-2 text-sm text-muted">{message}</p>{/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SigenHouse from "$lib/components/SigenHouse.svelte";
 	import { onMount } from 'svelte';
 	import { get, put, ApiError } from '$lib/api';
 	import { hub } from '$lib/hub.svelte';
@@ -164,6 +165,7 @@
 	{/if}
 </div>
 
+<SigenHouse />
 <div class="mb-5 flex flex-wrap items-center gap-3">
 	<div class="flex rounded-full bg-surface-2 p-0.5" role="group" aria-label="Period">
 		{#each [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']] as const as [p, l] (p)}

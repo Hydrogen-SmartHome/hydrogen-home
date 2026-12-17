@@ -1,0 +1,96 @@
+<script lang="ts">
+	import { hub } from '$lib/hub.svelte';
+	let {home=false}:{home?:boolean}=$props();
+	const devices=$derived(Object.values(hub.entities).filter(e=>e.integration==='local:sigenergy'));
+	const values=$derived<Record<string,unknown>>(hub.connected ? Object.fromEntries(devices.map(e=>[e.unique_id,hub.states[e.id]?.v])) : {});
+	const number=(key:string)=>typeof values[key]==='number'?values[key] as number:null;
+	const label=(key:string)=>typeof values[key]==='string' && !['unknown','unavailable'].includes(String(values[key]))?String(values[key]):'—';
+	const watts=(key:string)=>{
+		const value=number(key);
+		if(value===null)return '—';
+		return Math.abs(value)<1 && value!==0 ? Math.round(Math.abs(value)*1000)+' W' : Number(Math.abs(value).toFixed(2))+' kW';
+	};
+	const online=$derived(['solar','grid','soc','battery'].some(k=>number(k)!==null));
+	const grid=$derived(number('grid')??0);
+	const battery=$derived(number('battery')??0);
+	const soc=$derived(number('soc'));
+	const paths=$derived([
+		{d:'M750 475 L750 607 Q750 648 698 660 L510 713', power:number('solar')},
+		{d:'M510 756 L631 866',power:number('home')},
+		{d:'M481 787 L481 825',power:battery},
+		{d:'M665 921 V1030 Q665 1070 710 1085 L1010 1180',power:-grid},
+		{d:'M704 877 H795 Q840 877 840 823 V728 Q840 692 892 680 L1010 630',power:number('home')},
+		{d:'M444 747 H326 Q296 747 273 728 L130 688',power:number('ev')}
+	]);
+</script>
+
+{#if home ? online : devices.length || hub.user?.is_admin}
+	<section class="sigen mb-6" aria-label="Sigenergy power flow">
+		<div class="scene">
+			<div class="readings">
+				<div><span>Solar</span><strong>{watts('solar')}</strong></div>
+				<div class="text-right"><span>Home</span><strong>{watts('home')}</strong></div>
+			</div>
+			<div class="relative">
+				<img width="1280" height="1280" src="/assets/sigen-home.webp" alt="Solar home with rooftop panels, a garage charger and battery" />
+				<svg class="absolute inset-0 size-full" viewBox="0 0 1280 1280" fill="none" stroke-linecap="round" aria-hidden="true">
+					{#each paths as path}
+						{#if path.power}
+							<path d={path.d} stroke="#15272b" stroke-width="14" opacity=".8"/>
+							<path d={path.d} stroke="#63f5d5" stroke-width="6" opacity=".55"/>
+							<path d={path.d} stroke="#baffee" stroke-width="10" stroke-dasharray="34 92" class="flow" class:reverse={path.power<0}/>
+						{/if}
+					{/each}
+				</svg>
+			</div>
+			<div class="readings">
+				<div><span>Battery{battery>0?' · Charging':battery<0?' · Discharging':''}</span><strong>{watts('battery')}</strong></div>
+				<div class="text-right"><span>Grid{grid>0?' · Importing':grid<0?' · Exporting':''}</span><strong>{watts('grid')}</strong></div>
+			</div>
+		</div>
+		<div class="info">
+			<header>
+				<h2 class="text-2xl font-bold tracking-tight">Sigenergy</h2>
+				<p class="text-sm text-[#76e6d6]">{online ? (label('status')==='—'?'Live':label('status')) : devices.length?'Readings unavailable':'Connect your system'}</p>
+			</header>
+			{#if online}
+				<div class="panel">
+					<span>Battery level</span><strong>{soc===null?'—':soc+'%'}</strong>
+					{#if soc!==null}<div class="mt-2 h-2 overflow-hidden rounded-full bg-white/15"><div class="h-full bg-[#61e4cf]" style:width={soc+'%'}></div></div>{/if}
+				</div>
+				<div class="panel"><span>Operating mode</span><strong>{label('mode')}</strong></div>
+				{#if devices.some(e=>e.unique_id==='charger')}
+					<div class="panel"><span>AC charger</span><strong>{label('charger')}{number('ev')?' · '+watts('ev'):''}</strong></div>
+				{/if}
+			{:else}
+				<p class="text-sm text-slate-300">{devices.length?'Check the inverter and local Modbus connection.':'See live solar generation, home demand, battery level and grid exchange here.'}</p>
+			{/if}
+			{#if home}<a href="/energy">View energy →</a>
+			{:else if hub.user?.is_admin}<a href="/settings#addons">{devices.length?'Sigenergy settings':'Set up Sigenergy'} →</a>{/if}
+		</div>
+	</section>
+{/if}
+
+<style>
+	.sigen { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); align-items:center; gap:4%; background:radial-gradient(ellipse at 30% 40%,#414855,transparent 65%),#161b22; color:white; padding:24px; border-radius:26px; font-variant-numeric:tabular-nums; }
+	.scene {width:100%; max-width:440px; margin:auto}
+	.readings,header {display:flex; justify-content:space-between; gap:8px; align-items:center}
+	img {display:block; width:100%; margin:-6% 0}
+	span {color:#ced6e2;font-weight:500;font-size:.84rem}
+	strong {display:block;font-size:clamp(1rem,2vw,1.35rem);letter-spacing:-.02em}
+	.info {display:grid; gap:12px}
+	.panel {background:#ffffff0e; border-radius:16px; padding:14px 18px}
+	a {display:flex; align-items:center; min-height:44px; color:#76e6d6; font-weight:600}
+	.flow {animation:flow 1.8s linear infinite}
+	.reverse {animation-direction:reverse}
+	@keyframes flow {to{stroke-dashoffset:-126}}
+	@media(prefers-reduced-motion:reduce){.flow{animation:none}}
+	@media(max-width:700px){
+		.sigen{display:flex;flex-direction:column;align-items:stretch;gap:14px;padding:18px}
+		.info{display:contents}
+		header{order:-1;flex-wrap:wrap}
+		.panel{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+		.panel>div{width:100%}
+		span{font-size:.77rem}
+	}
+</style>
