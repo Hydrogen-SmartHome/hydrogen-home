@@ -2,7 +2,7 @@
 
 Each add-on manages one device. Use **Settings → Add-ons → Browse** to install, then **Set up** to enter a private IPv4 address. Open the media player from the dashboard to use its remote. Use a reserved DHCP address so controls keep targeting the same device.
 
-The host needs MQTT and a Python environment with the Hydrogen SDK. Install the optional remote dependencies in the shared environment with `.venv/bin/python -m pip install ./sdk/python -r marketplace/remotes/requirements.txt`. The console or TV must be on the local network.
+The host needs MQTT and a Python environment with the Hydrogen SDK. Install the optional remote dependencies in the shared environment with `.venv/bin/python -m pip install ./sdk/python -r integrations/ps4/requirements.txt`. Replace `ps4` with `samsungtv` or `wiiu` if that is the remote you installed. The console or TV must be on the local network.
 
 ## Samsung Smart TV
 

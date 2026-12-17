@@ -95,22 +95,6 @@ async fn load() -> anyhow::Result<(String, String, BTreeMap<String, Package>)> {
     let mut packages = parse(&bytes)?;
     packages.insert("sigenergy".into(), native_package());
     let mut hash = Sha256::new().chain_update(&bytes).chain_update(NATIVE);
-    let script = include_str!("../../../marketplace/remotes/remote.py");
-    hash.update(script);
-    for (id, manifest) in [
-        ("samsungtv", include_str!("../../../marketplace/remotes/samsungtv.json")),
-        ("ps4", include_str!("../../../marketplace/remotes/ps4.json")),
-        ("wiiu", include_str!("../../../marketplace/remotes/wiiu.json")),
-    ] {
-        hash.update(manifest);
-        packages.insert(id.into(), Package {
-            version: env!("CARGO_PKG_VERSION").into(),
-            files: BTreeMap::from([
-                ("addon.json".into(), manifest.into()),
-                ("remote.py".into(), script.into()),
-            ]),
-        });
-    }
     let mut files = BTreeMap::new();
     for (name, data) in [
         ("addon.json", include_str!("../../../marketplace/vesync/addon.json")),
@@ -254,6 +238,21 @@ pub async fn install(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn install_bundled_remotes() {
+        let root = std::env::temp_dir().join(format!("remote-install-{}", std::process::id()));
+        let mut packages = parse(SNAPSHOT).unwrap();
+        for id in ["ps4", "wiiu", "samsungtv"] {
+            unpack(&root, id, packages.remove(id).unwrap()).unwrap();
+            let registry = discover_in(&Config::default(), root.clone());
+            assert_eq!(registry[id].manifest.args, ["remote.py", id]);
+            assert!(root.join(id).join("remote.py").is_file());
+            assert!(root.join(id).join("requirements.txt").is_file());
+            assert!(!*registry[id].enabled.borrow());
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn marketplace_install() {
         let bytes = include_bytes!("../../../marketplace/catalog.json");
