@@ -7,6 +7,7 @@ pub mod auth;
 pub mod automation;
 pub mod backup;
 pub mod config;
+pub mod dashboards;
 pub mod db;
 pub mod demo;
 pub mod energy;
@@ -66,8 +67,8 @@ impl Default for Shutdown {
 pub struct App {
     pub addon_endpoint: std::sync::OnceLock<Option<mqtt::Endpoint>>,
     pub addons: std::sync::RwLock<addons::Registry>,
-    pub config: Config,
     pub helper_write: tokio::sync::Mutex<()>,
+    pub config: Config,
     pub db: db::Db,
     pub bus: state::Bus,
     pub states: state::StateStore,
@@ -98,8 +99,8 @@ impl App {
         tracing::debug!(restored, entities = registry.entities().len(), "state restored");
         Ok(Arc::new(App {
             addon_endpoint: Default::default(),
-            addons: std::sync::RwLock::new(addons::discover(&config, &db).await?),
             helper_write: Default::default(),
+            addons: std::sync::RwLock::new(addons::discover(&config, &db).await?),
             config,
             db,
             bus,
@@ -129,8 +130,8 @@ impl App {
         let endpoint = self.mqtt_endpoint()?;
         addons::start(self, endpoint.clone());
         self.automations.start(self);
-        tokio::spawn(presence::run(self.clone()));
         household::start(self.clone());
+        tokio::spawn(presence::run(self.clone()));
         tracing::debug!(automations = n, "automation engine started");
         if let Some(ep) = endpoint {
             tokio::spawn(mqtt::run_bridge(self.clone(), ep.clone()));
