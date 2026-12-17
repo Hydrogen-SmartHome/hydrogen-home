@@ -7,7 +7,7 @@ use crate::{
     registry::{DeviceSpec, EntitySpec},
     state::AttrMode,
 };
-use anyhow::{ensure, Result};
+use anyhow::{ensure, Context, Result};
 use axum::{extract::State, Json};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -56,15 +56,25 @@ pub async fn save(
     let _guard = app.sigenergy.write.lock().await;
     if c.enabled {
         let mut socket = None;
-        poll(&c, &mut socket).await.map_err(|_| {
-            ApiError::bad_request(
-                "No valid plant response. Check the IP address, port and Modbus TCP access.",
-            )
+        poll(&c, &mut socket).await.map_err(|error| {
+            let message = connection_error(&error);
+            tracing::warn!(%message, "Sigenergy connection test failed");
+            ApiError::bad_request(message)
         })?;
     }
     db::kv_set_json(&app.db, KEY, &c).await?;
     app.sigenergy.config.send_replace(Some(c.clone()));
     Ok(Json(c))
+}
+
+fn connection_error(error: &anyhow::Error) -> String {
+    #[cfg(target_os = "macos")]
+    if let Some(io) = error.downcast_ref::<std::io::Error>() {
+        if matches!(io.raw_os_error(), Some(65 | 13 | 1)) {
+            return format!("Hydrogen cannot reach the local network ({io}). Check System Settings → Privacy & Security → Local Network on the Mac running Hydrogen, then retry.");
+        }
+    }
+    format!("Sigenergy connection failed. {error:#}")
 }
 
 async fn read(
@@ -160,11 +170,18 @@ const FIELDS: &[(&str, &str, &str)] = &[
 async fn poll(c: &Config, socket: &mut Option<TcpStream>) -> Result<Vec<Value>> {
     let raw = timeout(Duration::from_secs(4), async {
         if socket.is_none() {
-            *socket = Some(TcpStream::connect((c.host, c.port)).await?);
+            *socket = Some(
+                TcpStream::connect((c.host, c.port))
+                    .await
+                    .context("TCP connection failed")?,
+            );
         }
-        read(socket.as_mut().unwrap(), 247, 30003, 36).await
+        read(socket.as_mut().unwrap(), 247, 30003, 36)
+            .await
+            .context("Reading plant unit 247 failed")
     })
-    .await??
+    .await
+    .context("No reply within four seconds")??
     .ok_or_else(|| anyhow::anyhow!("Plant refused Modbus request"))?;
     Ok(decode(&raw))
 }
