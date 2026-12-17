@@ -44,6 +44,7 @@ Transitions to or from `unavailable`/`unknown` don't fire triggers that leave `t
 | `call` | `domain`, `service`, `target` {`entity_id`, `area_id`}, `data` |
 | `delay` | `seconds` |
 | `wait` | `entity_id`, `state`, optional `for_s`, `timeout_s`, `continue_on_timeout` (default true) |
+| `shopping` | `name` adds an item to the shared shopping list or reopens it if checked |
 | `notify` | `message`, optional `title`; shown in every open app |
 | `scene` | `scene_id` |
 | `condition` | `conditions`; stops the run if they don't hold |
@@ -72,3 +73,14 @@ return true                                                 -- return false to s
 
 Calls are queued and executed after the script returns. Every run's steps, errors and `print` output are
 visible under "Recent runs" in the editor (`GET /api/automations/<id>/traces`).
+
+## Household helpers
+
+Open **Home → Household**. Admins can create helpers. Anyone signed in can control groups and timers and update the shopping list. Other open shopping lists refresh every three seconds.
+
+- A device group is a switch. Include at least two lights or switches, then choose whether any or all must be on. On and off commands go to every member.
+- A weekly schedule is a binary sensor. Tap or drag across half-hour slots. Split overnight periods across two days. The schedule uses the home time zone, falling back to server time when missing or invalid. In **Only if**, select the schedule and choose **on**.
+- A calculated sensor uses numeric sensors with matching units. Difference subtracts the second reading from the first. Missing readings make the result unavailable.
+- A timer starts immediately. Pause freezes the remaining time. Extending adds a minute. Restart uses the original duration. For a fan, set a device trigger on the timer becoming `finished` and add a turn-off action for the fan. Canceling the timer does not trigger that action.
+
+Under **Automations → New**, choose **Motion lights** to select a sensor, lights and inactivity delay. This recipe requires the home location for sunset and sunrise. **Restock a supply** adds an item when a reading crosses below the threshold. Review either recipe before saving.

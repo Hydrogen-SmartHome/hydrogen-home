@@ -1,6 +1,7 @@
 //! Hydrogen core: entity model, state engine, persistence and API.
 
 pub mod addons;
+pub mod household;
 pub mod api;
 pub mod auth;
 pub mod automation;
@@ -66,6 +67,7 @@ pub struct App {
     pub addon_endpoint: std::sync::OnceLock<Option<mqtt::Endpoint>>,
     pub addons: std::sync::RwLock<addons::Registry>,
     pub config: Config,
+    pub helper_write: tokio::sync::Mutex<()>,
     pub db: db::Db,
     pub bus: state::Bus,
     pub states: state::StateStore,
@@ -97,6 +99,7 @@ impl App {
         Ok(Arc::new(App {
             addon_endpoint: Default::default(),
             addons: std::sync::RwLock::new(addons::discover(&config, &db).await?),
+            helper_write: Default::default(),
             config,
             db,
             bus,
@@ -127,6 +130,7 @@ impl App {
         addons::start(self, endpoint.clone());
         self.automations.start(self);
         tokio::spawn(presence::run(self.clone()));
+        household::start(self.clone());
         tracing::debug!(automations = n, "automation engine started");
         if let Some(ep) = endpoint {
             tokio::spawn(mqtt::run_bridge(self.clone(), ep.clone()));

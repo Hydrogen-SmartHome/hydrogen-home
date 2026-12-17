@@ -195,6 +195,7 @@ pub enum Action {
         #[serde(default = "yes")]
         continue_on_timeout: bool,
     },
+    Shopping { name: String },
     Notify {
         message: String,
         #[serde(default)]
@@ -247,6 +248,7 @@ impl Automation {
         check_conditions(&a.conditions)?;
         for act in &a.actions {
             match act {
+                Action::Shopping { name } if name.trim().is_empty() || name.len() > 160 => return Err("Enter a shopping item up to 160 bytes".into()),
                 Action::Condition { conditions } => check_conditions(conditions)?,
                 Action::Delay { seconds } if !(0.0..=86_400.0 * 7.0).contains(seconds) => return Err("delay must be 0 s to 7 days".into()),
                 Action::Lua { code } if code.len() > 64 * 1024 => return Err("Lua code is limited to 64 KB".into()),

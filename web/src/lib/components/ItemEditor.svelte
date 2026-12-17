@@ -9,6 +9,8 @@
 	let { item = $bindable(), section, scenes }: { item: Item; section: 'trigger' | 'condition' | 'action'; scenes: { id: string; name: string }[] } = $props();
 	const uid = Math.random().toString(36).slice(2, 8);
 	const field = 'mt-1.5 h-11 w-full rounded-xl bg-surface-2 px-3';
+	const timer = (id:string)=>hub.entities[id]?.capabilities?.type==='timer';
+	const choices = (id:string)=>timer(id)?['running','paused','finished','canceled']:statesFor(kindOf(id));
 	const kindOf = (id?: string): Kind | undefined => (id ? hub.entities[id]?.kind : undefined);
 
 	// Helpers for optional numeric fields expressed in minutes.
@@ -74,9 +76,13 @@
 
 <div class="flex flex-col gap-4">
 	{#if item.type === 'state' && section === 'trigger'}
-		<EntityPicker id="e-{uid}" label="Device" bind:value={item.entity_id} />
+		<EntityPicker id="e-{uid}" label="Device" bind:value={item.entity_id} onchange={e=>{
+			delete item.to;delete item.above;delete item.below;
+			if(e && timer(e.id))item.to='finished';
+			else if(e && e.kind!=='sensor')item.to='on';
+		}} />
 		{@const kind = kindOf(item.entity_id)}
-		{#if kind === 'sensor'}
+		{#if kind === 'sensor' && !timer(item.entity_id)}
 			<div class="grid grid-cols-2 gap-3">
 				<label class="text-sm font-medium">Goes above<input type="number" step="any" bind:value={above.v} class={field} /></label>
 				<label class="text-sm font-medium">or below<input type="number" step="any" bind:value={below.v} class={field} /></label>
@@ -86,7 +92,7 @@
 				>Becomes
 				<select class={field} value={item.to ?? ''} onchange={(e) => { const v = e.currentTarget.value; if (v) item.to = v; else delete item.to; }}>
 					<option value="">Any change</option>
-					{#each statesFor(kind) as s (s)}<option value={s}>{stateOptionLabel(item.entity_id, s)}</option>{/each}
+					{#each choices(item.entity_id) as s (s)}<option value={s}>{stateOptionLabel(item.entity_id, s)}</option>{/each}
 				</select>
 			</label>
 		{/if}
@@ -118,7 +124,7 @@
 			<label class="text-sm font-medium"
 				>Is
 				<select class={field} value={[item.state].flat()[0] ?? ''} onchange={(e) => (item.state = e.currentTarget.value)}>
-					{#each statesFor(kindOf(item.entity_id)) as s (s)}<option value={s}>{stateOptionLabel(item.entity_id, s)}</option>{/each}
+					{#each choices(item.entity_id) as s (s)}<option value={s}>{stateOptionLabel(item.entity_id, s)}</option>{/each}
 				</select>
 			</label>
 		{/if}
@@ -180,13 +186,15 @@
 		<label class="text-sm font-medium"
 			>Is
 			<select class={field} value={[item.state].flat()[0] ?? ''} onchange={(e) => (item.state = e.currentTarget.value)}>
-				{#each statesFor(kindOf(item.entity_id)) as s (s)}<option value={s}>{stateOptionLabel(item.entity_id, s)}</option>{/each}
+				{#each choices(item.entity_id) as s (s)}<option value={s}>{stateOptionLabel(item.entity_id, s)}</option>{/each}
 			</select>
 		</label>
 		<div class="grid grid-cols-2 gap-3">
 			<label class="text-sm font-medium">For (minutes)<input type="number" min="0" step="any" bind:value={forMin.v} class={field} /></label>
 			<label class="text-sm font-medium">Give up after (min)<input type="number" min="0" step="any" bind:value={timeoutMin.v} class={field} /></label>
 		</div>
+	{:else if item.type === 'shopping'}
+		<label>Shopping item<input bind:value={item.name} class={field} required maxlength="100"/></label>
 	{:else if item.type === 'notify'}
 		<label class="text-sm font-medium">Title (optional)<input value={item.title ?? ''} oninput={(e) => { const v = e.currentTarget.value; if (v) item.title = v; else delete item.title; }} class={field} /></label>
 		<label class="text-sm font-medium">Message<textarea bind:value={item.message} rows="3" class="{field} h-auto py-2"></textarea></label>

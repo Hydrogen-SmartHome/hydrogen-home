@@ -40,6 +40,7 @@ hydrogen-sdk = { path = "../sdk/rust" }
 h2-example = { path = "../integrations/example" }
 h2-mqtt-discovery = { path = "../integrations/mqtt-discovery" }
 h2-lan = { path = "../integrations/lan" }
+chrono-tz = "0.10"
 
 [dev-dependencies]
 tower = { version = "0.5", default-features = false, features = ["util"] }

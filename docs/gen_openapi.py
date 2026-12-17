@@ -63,6 +63,18 @@ schemas = {
 }
 
 paths = {
+ "/api/helpers": {"post": op("Create a helper or edit one by id (admin)", "registry", ok(R("Entity")), body(obj({
+   "id": S, "name": S, "type": {"enum":["group","schedule","timer","calculation"]},
+   "members": arr(S), "all": B, "operation": {"enum":["average","sum","difference"]},
+   "seconds": {"type":"integer","minimum":1,"maximum":604800},
+   "blocks": arr(obj({"day":I,"start":I,"end":I},["day","start","end"]))
+ },["name","type"])), desc="Weekly blocks use Monday = 0 and local minutes, with exclusive end. Timers start on creation.")},
+ "/api/helpers/{id}": {"delete": op("Delete a helper (admin)", "registry", ok(B), params=ID)},
+ "/api/helpers/{id}/{action}": {"post": op("Control a timer", "registry", ok(R("Entity")), params=ID+[p("action",schema={"enum":["start","pause","resume","extend","cancel"]})],desc="Extend adds one minute.")},
+ "/api/shopping": {
+   "get": op("Read the shared shopping list", "system", ok(arr(obj({"id":I,"name":S,"done":B})))),
+   "post": op("Add an item or reopen an existing one", "system", ok(B), body(obj({"name":S},["name"])))},
+ "/api/shopping/{id}": {"put": op("Check, uncheck or remove an item", "system", ok(B), body({"oneOf":[obj({"done":B},["done"]),obj({"remove":{"enum":[True]}},["remove"])]}), [p("id",schema=I)])},
  "/api/marketplace": {"get": op("Browse the add-on marketplace (admin)", "system", ok(obj({"source": S, "digest": S, "items": arr(obj({"id": S, "name": S, "description": S, "version": S, "command": S, "args": arr(S)}))})))},
  "/api/marketplace/{id}": {"post": op("Install a disabled add-on (admin)", "system", ok(arr(R("Addon"))), body(obj({"digest": S}, ["digest"])), ID)},
  "/api/addons": {"get": op("List local add-ons (admin)", "system", ok(arr(R("Addon"))))},

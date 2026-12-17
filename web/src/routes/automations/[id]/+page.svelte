@@ -14,6 +14,8 @@
 	import type { IconName } from '$lib/icons';
 	import Icon from '$lib/components/Icon.svelte';
 	import Sheet from '$lib/components/Sheet.svelte';
+	import Recipe from '$lib/components/Recipe.svelte';
+	let recipe=$state<'motion'|'shopping'|null>(null);
 	import ItemEditor from '$lib/components/ItemEditor.svelte';
 
 	const id = $derived(page.params.id ?? 'new');
@@ -180,11 +182,14 @@
 	{/if}
 </div>
 
-{#if isNew && !config}
+{#if isNew && !config && recipe}
+	<button class="mb-3 h-11 text-accent" onclick={()=>recipe=null}>← All templates</button>
+	<Recipe motion={recipe==='motion'} create={draft=>{config=draft;dirty=true;}}/>
+{:else if isNew && !config}
 	<h2 class="mb-3 section-title">Start with</h2>
 	<div class="grid gap-3 sm:grid-cols-2">
 		{#each STARTERS as s (s.label)}
-			<button class="rounded-[24px] bg-surface p-5 text-left shadow-card transition hover:-translate-y-0.5" onclick={() => ((config = s.make()), (dirty = true))}>
+			<button class="rounded-[24px] bg-surface p-5 text-left shadow-card transition hover:-translate-y-0.5" onclick={() => {if(s.recipe)recipe=s.recipe;else{config=s.make();dirty=true;}}}>
 				<div class="font-semibold">{s.label}</div>
 				<div class="mt-1 text-sm text-muted">{s.detail}</div>
 			</button>

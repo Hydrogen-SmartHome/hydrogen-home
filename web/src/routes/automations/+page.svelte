@@ -86,6 +86,7 @@
 	{/if}
 </div>
 
+<a href="/household" class="mb-5 inline-flex min-h-11 items-center text-accent">Groups, schedules, timers and shopping →</a>
 <section class="mb-8" aria-labelledby="scenes-h">
 	<div class="mb-3 flex items-center justify-between">
 		<h2 id="scenes-h" class="section-title">Scenes</h2>

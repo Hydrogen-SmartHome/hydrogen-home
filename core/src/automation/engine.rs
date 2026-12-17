@@ -102,6 +102,7 @@ fn action_name(a: &Action) -> String {
         Action::Call { domain, service, .. } => format!("{domain}.{service}"),
         Action::Delay { seconds } => format!("delay {seconds}s"),
         Action::Wait { entity_id, .. } => format!("wait for {entity_id}"),
+        Action::Shopping { .. } => "shopping".into(),
         Action::Notify { .. } => "notify".into(),
         Action::Scene { scene_id } => format!("scene {scene_id}"),
         Action::Condition { .. } => "condition".into(),
@@ -485,6 +486,11 @@ impl Engine {
                         return Ok(false);
                     }
                 }
+                Action::Shopping { name } => {
+                    let result = crate::household::add_item(app, name).await.map_err(|e| e.to_string());
+                    Self::record(trace, i, a, result.is_ok(), result.clone().err());
+                    result?;
+                }
                 Action::Notify { message, title } => {
                     self.notify(app, message.clone(), title.clone(), &auto.name);
                     Self::record(trace, i, a, true, None);
@@ -552,12 +558,13 @@ impl Engine {
 
     /// Background tasks: event-driven triggers and the clock scheduler.
     pub fn start(self: &Arc<Self>, app: &Arc<App>) {
-        tokio::spawn(self.clone().listen(app.clone()));
+        // Subscribe before startup helpers can publish a recovered timer deadline.
+        let events = app.bus.subscribe();
+        tokio::spawn(self.clone().listen(app.clone(), events));
         tokio::spawn(self.clone().schedule(app.clone()));
     }
 
-    async fn listen(self: Arc<Self>, app: Arc<App>) {
-        let mut rx = app.bus.subscribe();
+    async fn listen(self: Arc<Self>, app: Arc<App>, mut rx: tokio::sync::broadcast::Receiver<Event>) {
         loop {
             let ev = tokio::select! {
                 ev = rx.recv() => ev,

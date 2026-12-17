@@ -183,6 +183,7 @@ export function actionParts(a: Item): Part[] {
 			if (a.for_s) parts.push({ text: ' for ' }, { text: minutes(a.for_s), strong: true });
 			return parts;
 		}
+		case 'shopping': return [{text:'Add to shopping list '},{text:a.name || 'an item', strong:true}];
 		case 'notify':
 			return [{ text: 'Notify ' }, { text: `“${a.message ?? ''}”`, strong: true }];
 		case 'scene':
@@ -258,28 +259,16 @@ export const ACTION_TEMPLATES: { label: string; icon: string; make: () => Item }
 	{ label: 'Control a device', icon: 'power', make: () => ({ type: 'call', domain: 'light', service: 'turn_on', target: { entity_id: '' }, data: {} }) },
 	{ label: 'Wait', icon: 'clock', make: () => ({ type: 'delay', seconds: 300 }) },
 	{ label: 'Wait until…', icon: 'history', make: () => ({ type: 'wait', entity_id: '', state: 'off', for_s: 300, timeout_s: 3600 }) },
+	{ label: 'Add to shopping list', icon: 'plus', make: () => ({type:'shopping',name:''}) },
 	{ label: 'Send a notification', icon: 'alert', make: () => ({ type: 'notify', message: '' }) },
 	{ label: 'Activate a scene', icon: 'palette', make: () => ({ type: 'scene', scene_id: '' }) },
 	{ label: 'Run a Lua script', icon: 'wand', make: () => ({ type: 'lua', code: '-- h2.state(id), h2.call("light.turn_on", {entity_id = "..."}), h2.notify(msg)\n' }) }
 ];
 
 /** Starting points for a new automation. */
-export const STARTERS: { label: string; detail: string; make: () => AutomationConfig }[] = [
-	{
-		label: 'Motion lights',
-		detail: 'Light on with motion after dark, off when it’s quiet',
-		make: () => ({
-			name: 'Motion lights',
-			mode: 'restart',
-			triggers: [{ type: 'state', entity_id: '', to: 'on' }],
-			conditions: [{ type: 'sun', after: 'sunset', before: 'sunrise' }],
-			actions: [
-				{ type: 'call', domain: 'light', service: 'turn_on', target: { entity_id: '' }, data: {} },
-				{ type: 'wait', entity_id: '', state: 'off', for_s: 300, timeout_s: 3600 },
-				{ type: 'call', domain: 'light', service: 'turn_off', target: { entity_id: '' }, data: {} }
-			]
-		})
-	},
+export const STARTERS: ({ label: string; detail: string } & ({ recipe: 'motion' | 'shopping' } | {recipe?:never;make: () => AutomationConfig}))[] = [
+	{ label:'Motion lights', detail:'Turn on lights after sunset and turn them off when motion stops', recipe:'motion' },
+	{ label:'Restock a supply', detail:'Add an item to the shared list when a reading drops', recipe:'shopping' },
 	{
 		label: 'Good morning',
 		detail: 'Open the blinds and warm up the house on weekdays',

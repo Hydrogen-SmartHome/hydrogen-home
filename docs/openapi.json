@@ -681,6 +681,374 @@
   }
  },
  "paths": {
+  "/api/helpers": {
+   "post": {
+    "summary": "Create a helper or edit one by id (admin)",
+    "tags": [
+     "registry"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Entity"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "id": {
+          "type": "string"
+         },
+         "name": {
+          "type": "string"
+         },
+         "type": {
+          "enum": [
+           "group",
+           "schedule",
+           "timer",
+           "calculation"
+          ]
+         },
+         "members": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "all": {
+          "type": "boolean"
+         },
+         "operation": {
+          "enum": [
+           "average",
+           "sum",
+           "difference"
+          ]
+         },
+         "seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 604800
+         },
+         "blocks": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "day": {
+             "type": "integer"
+            },
+            "start": {
+             "type": "integer"
+            },
+            "end": {
+             "type": "integer"
+            }
+           },
+           "required": [
+            "day",
+            "start",
+            "end"
+           ]
+          }
+         }
+        },
+        "required": [
+         "name",
+         "type"
+        ]
+       }
+      }
+     }
+    },
+    "description": "Weekly blocks use Monday = 0 and local minutes, with exclusive end. Timers start on creation."
+   }
+  },
+  "/api/helpers/{id}": {
+   "delete": {
+    "summary": "Delete a helper (admin)",
+    "tags": [
+     "registry"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "boolean"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/helpers/{id}/{action}": {
+   "post": {
+    "summary": "Control a timer",
+    "tags": [
+     "registry"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Entity"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "action",
+      "in": "path",
+      "required": true,
+      "description": "",
+      "schema": {
+       "enum": [
+        "start",
+        "pause",
+        "resume",
+        "extend",
+        "cancel"
+       ]
+      }
+     }
+    ],
+    "description": "Extend adds one minute."
+   }
+  },
+  "/api/shopping": {
+   "get": {
+    "summary": "Read the shared shopping list",
+    "tags": [
+     "system"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "id": {
+            "type": "integer"
+           },
+           "name": {
+            "type": "string"
+           },
+           "done": {
+            "type": "boolean"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "summary": "Add an item or reopen an existing one",
+    "tags": [
+     "system"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "boolean"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "name"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/shopping/{id}": {
+   "put": {
+    "summary": "Check, uncheck or remove an item",
+    "tags": [
+     "system"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "boolean"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "oneOf": [
+         {
+          "type": "object",
+          "properties": {
+           "done": {
+            "type": "boolean"
+           }
+          },
+          "required": [
+           "done"
+          ]
+         },
+         {
+          "type": "object",
+          "properties": {
+           "remove": {
+            "enum": [
+             true
+            ]
+           }
+          },
+          "required": [
+           "remove"
+          ]
+         }
+        ]
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
   "/api/marketplace": {
    "get": {
     "summary": "Browse the add-on marketplace (admin)",
