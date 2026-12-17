@@ -94,7 +94,24 @@ async fn load() -> anyhow::Result<(String, String, BTreeMap<String, Package>)> {
     };
     let mut packages = parse(&bytes)?;
     packages.insert("sigenergy".into(), native_package());
-    let digest = Sha256::new().chain_update(&bytes).chain_update(NATIVE).finalize();
+    let mut hash = Sha256::new().chain_update(&bytes).chain_update(NATIVE);
+    let script = include_str!("../../../marketplace/remotes/remote.py");
+    hash.update(script);
+    for (id, manifest) in [
+        ("samsungtv", include_str!("../../../marketplace/remotes/samsungtv.json")),
+        ("ps4", include_str!("../../../marketplace/remotes/ps4.json")),
+        ("wiiu", include_str!("../../../marketplace/remotes/wiiu.json")),
+    ] {
+        hash.update(manifest);
+        packages.insert(id.into(), Package {
+            version: env!("CARGO_PKG_VERSION").into(),
+            files: BTreeMap::from([
+                ("addon.json".into(), manifest.into()),
+                ("remote.py".into(), script.into()),
+            ]),
+        });
+    }
+    let digest = hash.finalize();
     Ok((source, format!("{digest:x}"), packages))
 }
 

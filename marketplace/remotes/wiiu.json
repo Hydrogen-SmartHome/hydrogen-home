@@ -1,0 +1,23 @@
+{
+  "name": "Nintendo Wii U",
+  "description": "Requires Aroma and Ristretto. Launch installed titles, return to the menu or power off. Remote wake is unavailable.",
+  "command": "python3",
+  "args": [
+    "remote.py",
+    "wiiu"
+  ],
+  "fields": [
+    {
+      "key": "REMOTE_HOST",
+      "label": "Device LAN IPv4 address",
+      "kind": "text",
+      "required": true
+    },
+    {
+      "key": "WII_PORT",
+      "label": "Ristretto port (default 8572)",
+      "kind": "number",
+      "required": false
+    }
+  ]
+}

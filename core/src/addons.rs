@@ -272,7 +272,7 @@ fn validate(fields: &[Field], old: &Values, body: &Toggle) -> ApiResult<Values> 
     let mut values = Values::new();
     let changed = fields
         .iter()
-        .filter(|f| f.kind == "url" || f.key == "BAMBU_HOST" || f.key == "BAMBU_SERIAL")
+        .filter(|f| f.kind == "url" || f.key == "BAMBU_HOST" || f.key == "BAMBU_SERIAL" || f.key == "REMOTE_HOST")
         .any(|f| {
             body.values
                 .get(&f.key)
@@ -286,7 +286,7 @@ fn validate(fields: &[Field], old: &Values, body: &Toggle) -> ApiResult<Values> 
             .map(|s| s.trim())
             .unwrap_or("");
         if f.kind == "password" {
-            if changed && body.values.get(&f.key).is_none_or(|s| s.trim().is_empty()) {
+            if changed && (f.required || old.contains_key(&f.key)) && body.values.get(&f.key).is_none_or(|s| s.trim().is_empty()) {
                 return Err(ApiError::bad_request(format!(
                     "Enter {} for this connection",
                     f.label
@@ -300,6 +300,13 @@ fn validate(fields: &[Field], old: &Values, body: &Toggle) -> ApiResult<Values> 
             continue;
         }
         let valid = match f.key.as_str() {
+            "REMOTE_HOST" => value.parse::<std::net::Ipv4Addr>().is_ok_and(|ip| ip.is_private()),
+            "WII_PORT" => value.parse::<u16>().is_ok_and(|port| port != 0),
+            "PS_PIN" => value.len() == 8 && value.bytes().all(|c| c.is_ascii_digit()),
+            "TV_MAC" => {
+                let mac = value.replace([':', '-'], "");
+                mac.len() == 12 && mac.bytes().all(|c| c.is_ascii_hexdigit())
+            }
             "BAMBU_SERIAL" => value.len() <= 48 && value.bytes().all(|b| b.is_ascii_alphanumeric()),
             "BAMBU_HOST" => value
                 .bytes()

@@ -1,0 +1,29 @@
+{
+  "name": "PlayStation 4",
+  "description": "Monitor games over LAN. For control, supply your Second Screen credential and the Add Device PIN. Wake requires Rest Mode.",
+  "command": "python3",
+  "args": [
+    "remote.py",
+    "ps4"
+  ],
+  "fields": [
+    {
+      "key": "REMOTE_HOST",
+      "label": "Device LAN IPv4 address",
+      "kind": "text",
+      "required": true
+    },
+    {
+      "key": "PS_CREDENTIAL",
+      "label": "Second Screen credential",
+      "kind": "password",
+      "required": false
+    },
+    {
+      "key": "PS_PIN",
+      "label": "Pairing PIN (first setup only)",
+      "kind": "password",
+      "required": false
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "name": "Samsung Smart TV",
+  "description": "Tizen LAN remote. Open the media player, choose Pair TV and approve Hydrogen on the TV. Wake requires network standby.",
+  "command": "python3",
+  "args": [
+    "remote.py",
+    "samsungtv"
+  ],
+  "fields": [
+    {
+      "key": "REMOTE_HOST",
+      "label": "Device LAN IPv4 address",
+      "kind": "text",
+      "required": true
+    },
+    {
+      "key": "TV_MAC",
+      "label": "Wake MAC address (optional if detected)",
+      "kind": "text",
+      "required": false
+    }
+  ]
+}

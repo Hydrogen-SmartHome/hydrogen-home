@@ -203,18 +203,20 @@
 				<div class="font-medium">{s?.a?.title ?? stateLabel(entity, s)}</div>
 				{#if s?.a?.artist}<div class="text-sm text-muted">{s.a.artist}</div>{/if}
 			</div>
-			<div class="flex items-center justify-center gap-4">
-				<button class="grid size-12 place-items-center rounded-full bg-surface-2" aria-label="Previous" disabled={off} onclick={() => call('previous')}><Icon name="skip-back" /></button>
-				<button
-					class="grid size-16 place-items-center rounded-full bg-ink text-bg transition active:scale-95"
-					aria-label={playing ? 'Pause' : 'Play'}
-					disabled={off}
-					onclick={() => call(playing ? 'pause' : 'play', {}, { v: playing ? 'paused' : 'playing' })}
-				>
-					<Icon name={playing ? 'pause' : 'play'} size={26} />
-				</button>
-				<button class="grid size-12 place-items-center rounded-full bg-surface-2" aria-label="Next" disabled={off} onclick={() => call('next')}><Icon name="skip-forward" /></button>
-			</div>
+			{#if !caps.remote}
+				<div class="flex items-center justify-center gap-4">
+					<button class="grid size-12 place-items-center rounded-full bg-surface-2" aria-label="Previous" disabled={off} onclick={() => call('previous')}><Icon name="skip-back" /></button>
+					<button
+						class="grid size-16 place-items-center rounded-full bg-ink text-bg transition active:scale-95"
+						aria-label={playing ? 'Pause' : 'Play'}
+						disabled={off}
+						onclick={() => call(playing ? 'pause' : 'play', {}, { v: playing ? 'paused' : 'playing' })}
+					>
+						<Icon name={playing ? 'pause' : 'play'} size={26} />
+					</button>
+					<button class="grid size-12 place-items-center rounded-full bg-surface-2" aria-label="Next" disabled={off} onclick={() => call('next')}><Icon name="skip-forward" /></button>
+				</div>
+			{/if}
 			{#if caps.volume}
 				<div class="flex items-center gap-3">
 					<button class="text-muted" aria-label={s?.a?.muted ? 'Unmute' : 'Mute'} onclick={() => call('mute', {}, { a: { muted: !s?.a?.muted } })}>
@@ -233,9 +235,11 @@
 					{/each}
 				</div>
 			{/if}
+			{#if caps.power !== false && (caps.wake !== false || s?.v === 'on')}
 			<button class="self-center text-sm text-muted underline-offset-4 hover:underline" onclick={() => call(s?.v === 'off' ? 'turn_on' : 'turn_off', {}, { v: s?.v === 'off' ? 'on' : 'off' })}>
 				Turn {s?.v === 'off' ? 'on' : 'off'}
 			</button>
+			{/if}
 		</div>
 	{:else}
 		<div class="flex items-end gap-3">
