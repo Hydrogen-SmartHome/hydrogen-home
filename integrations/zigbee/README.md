@@ -1,9 +1,14 @@
-# Zigbee
+# Zigbee USB coordinators
+
+[Hydrogen](../../) &nbsp; | &nbsp; [Radio support](#coordinators) &nbsp; | &nbsp; [Pairing](#pairing) &nbsp; | &nbsp; [Admin API](#actions)
 
 Pair Zigbee devices straight into Hydrogen with a USB coordinator. Runs on
 [zigpy](https://github.com/zigpy/zigpy), the radio library behind Home Assistant's ZHA,
 with its device quirks. If you already run Zigbee2MQTT, keep using it through the
 `mqtt-discovery` integration. Both routes work side by side, but use one coordinator for each.
+
+> [!NOTE]
+> This was developed against zigpy's own device model with a simulated radio (see `tests/`). It has not yet been tried with real coordinators and devices, so start with a few lights and sensors and report what you find.
 
 ## Coordinators
 
@@ -52,10 +57,6 @@ Devices are supported by what they offer, not by a model list:
 The bridge binds each cluster to the coordinator and asks for change reports. Mains
 powered devices are also read every minute; after three failed reads in a row their
 entities turn unavailable. Battery devices turn unavailable after 26 hours without a message.
-
-This was developed against zigpy's own device model with a simulated radio (see
-`tests/`). It has not yet been tried with real coordinators and devices, so start with a few lights
-and sensors and report what you find.
 
 ## Actions
 
