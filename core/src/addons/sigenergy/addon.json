@@ -1,0 +1,10 @@
+{
+  "name": "Sigenergy",
+  "description": "Read solar, battery, grid and optional AC charger data over local Modbus TCP. Includes a customizable energy house. The connection is tested before saving.",
+  "command": "native:sigenergy",
+  "fields": [
+    {"key":"host","label":"Plant LAN IPv4 address","kind":"text","required":true},
+    {"key":"port","label":"Modbus TCP port (default 502)","kind":"number","required":false},
+    {"key":"charger","label":"Optional AC charger unit ID (1–246)","kind":"number","required":false}
+  ]
+}

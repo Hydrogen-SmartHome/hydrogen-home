@@ -101,7 +101,7 @@
 	</div>
 {/if}
 
-{#if !term && !category && floor === null}<SigenHouse home />{/if}
+{#if hub.config?.sigenergy && !term && !category && floor === null}<SigenHouse home />{/if}
 <a href="/household" class="mb-5 flex min-h-14 items-center gap-3 rounded-2xl bg-surface px-4 shadow-card">
 	<Icon name="layers" class="text-accent" /><span class="font-semibold">Household</span>
 	<span class="ml-auto text-right text-sm text-muted">Helpers &amp; shopping list</span><Icon name="chevron-right" size={16}/>

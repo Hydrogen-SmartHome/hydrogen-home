@@ -31,36 +31,6 @@
    }
   },
   "schemas": {
-   "Sigenergy": {
-    "type": "object",
-    "properties": {
-     "host": {
-      "type": "string",
-      "format": "ipv4"
-     },
-     "port": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 65535
-     },
-     "charger": {
-      "type": [
-       "integer",
-       "null"
-      ],
-      "minimum": 1,
-      "maximum": 246
-     },
-     "enabled": {
-      "type": "boolean"
-     }
-    },
-    "required": [
-     "host",
-     "port",
-     "enabled"
-    ]
-   },
    "Addon": {
     "type": "object",
     "properties": {
@@ -78,6 +48,35 @@
      },
      "status": {
       "type": "string"
+     },
+     "fields": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "key": {
+         "type": "string"
+        },
+        "label": {
+         "type": "string"
+        },
+        "kind": {
+         "type": "string"
+        },
+        "required": {
+         "type": "boolean"
+        },
+        "saved": {
+         "type": "boolean"
+        },
+        "value": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       }
+      }
      }
     }
    },
@@ -1127,81 +1126,6 @@
      }
     ],
     "description": "Usage is the sum of increases between meter readings. A drop below 90% of the previous reading is a meter reset."
-   }
-  },
-  "/api/sigenergy": {
-   "get": {
-    "summary": "Read Sigenergy connection settings (admin)",
-    "tags": [
-     "energy"
-    ],
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "anyOf": [
-          {
-           "$ref": "#/components/schemas/Sigenergy"
-          },
-          {
-           "type": "null"
-          }
-         ]
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   },
-   "put": {
-    "summary": "Test and save local Sigenergy settings (admin)",
-    "tags": [
-     "energy"
-    ],
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Sigenergy"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    },
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/Sigenergy"
-       }
-      }
-     }
-    }
    }
   },
   "/api/energy/config": {
@@ -2830,6 +2754,12 @@
         "properties": {
          "enabled": {
           "type": "boolean"
+         },
+         "values": {
+          "type": "object",
+          "additionalProperties": {
+           "type": "string"
+          }
          }
         },
         "required": [

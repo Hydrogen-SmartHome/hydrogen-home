@@ -56,6 +56,11 @@ pub struct Addon {
 
 pub type Registry = BTreeMap<String, Arc<Addon>>;
 pub mod marketplace;
+mod sigenergy;
+
+pub fn enabled(app: &App, id: &str) -> bool {
+    app.addons.read().unwrap().get(id).is_some_and(|a| *a.enabled.borrow())
+}
 
 fn root_dir() -> PathBuf {
     std::env::var_os("H2_ADDONS_DIR")
@@ -68,6 +73,7 @@ pub async fn discover(config: &Config, db: &crate::db::Db) -> anyhow::Result<Reg
     if let Err(error) = marketplace::migrate(&root, db).await {
         tracing::warn!(%error, "could not migrate local add-ons");
     }
+    sigenergy::migrate(&root, db).await?;
     let addons = discover_in(config, root);
     for (id, addon) in &addons {
         if !addon.manifest.fields.is_empty() {
@@ -128,6 +134,9 @@ pub fn start(app: &Arc<App>, ep: Option<crate::mqtt::Endpoint>) {
 
 async fn run(app: Arc<App>, id: String, ep: Option<crate::mqtt::Endpoint>) {
     let addon = app.addons.read().unwrap()[&id].clone();
+    if id == "sigenergy" {
+        return sigenergy::run(app, addon).await;
+    }
     let mut enabled = addon.enabled.subscribe();
     let mut delay = 1;
     loop {
@@ -331,6 +340,9 @@ pub async fn toggle(
         } else {
             validate(&addon.manifest.fields, &saved.values, &body)?
         };
+        if id == "sigenergy" && body.enabled {
+            sigenergy::check(&values).await?;
+        }
         let next = Settings {
             enabled: body.enabled,
             values,

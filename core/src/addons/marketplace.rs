@@ -66,6 +66,19 @@ async fn download(repo: &str) -> anyhow::Result<Vec<u8>> {
     Ok(output.stdout)
 }
 
+const NATIVE: &str = include_str!("sigenergy/addon.json");
+
+fn native_package() -> Package {
+    Package {
+        version: env!("CARGO_PKG_VERSION").into(),
+        files: BTreeMap::from([("addon.json".into(), NATIVE.into())]),
+    }
+}
+
+pub(super) fn unpack_native(root: &std::path::Path) -> anyhow::Result<()> {
+    unpack(root, "sigenergy", native_package())
+}
+
 async fn load() -> anyhow::Result<(String, String, BTreeMap<String, Package>)> {
     let bundled = || ("Bundled catalog".to_owned(), SNAPSHOT.to_vec());
     let (source, bytes) = match std::env::var("H2_MARKETPLACE_REPO") {
@@ -79,11 +92,10 @@ async fn load() -> anyhow::Result<(String, String, BTreeMap<String, Package>)> {
             _ => bundled(),
         },
     };
-    Ok((
-        source,
-        format!("{:x}", Sha256::digest(&bytes)),
-        parse(&bytes)?,
-    ))
+    let mut packages = parse(&bytes)?;
+    packages.insert("sigenergy".into(), native_package());
+    let digest = Sha256::new().chain_update(&bytes).chain_update(NATIVE).finalize();
+    Ok((source, format!("{digest:x}"), packages))
 }
 
 pub async fn catalog(_: Admin) -> ApiResult<Json<Value>> {

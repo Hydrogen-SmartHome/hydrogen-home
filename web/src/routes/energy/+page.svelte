@@ -165,7 +165,7 @@
 	{/if}
 </div>
 
-<SigenHouse />
+{#if hub.config?.sigenergy}<SigenHouse />{/if}
 <div class="mb-5 flex flex-wrap items-center gap-3">
 	<div class="flex rounded-full bg-surface-2 p-0.5" role="group" aria-label="Period">
 		{#each [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']] as const as [p, l] (p)}

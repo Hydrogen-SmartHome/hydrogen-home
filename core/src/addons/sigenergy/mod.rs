@@ -1,6 +1,7 @@
 //! Sigenergy plant monitoring. Only Modbus TCP function 04 (read input registers).
+use super::{Addon, Settings, Values};
 use crate::{
-    api::{Admin, ApiError, ApiResult, AppState},
+    api::{ApiError, ApiResult, AppState},
     db,
     integration::{self, Announcement},
     model::EntityKind,
@@ -8,14 +9,12 @@ use crate::{
     state::AttrMode,
 };
 use anyhow::{ensure, Context, Result};
-use axum::{extract::State, Json};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{net::Ipv4Addr, time::Duration};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpStream,
-    sync::watch,
     time::timeout,
 };
 
@@ -28,43 +27,75 @@ pub struct Config {
     charger: Option<u8>,
     enabled: bool,
 }
-pub struct Plant {
-    config: watch::Sender<Option<Config>>,
-    write: tokio::sync::Mutex<()>,
-}
-impl Plant {
-    pub async fn load(db: &db::Db) -> Result<Self> {
-        Ok(Self {
-            config: watch::channel(db::kv_get_json(db, KEY).await?).0,
-            write: Default::default(),
-        })
-    }
-}
-pub async fn get(State(app): State<AppState>, _: Admin) -> Json<Option<Config>> {
-    Json(app.sigenergy.config.borrow().clone())
-}
-pub async fn save(
-    State(app): State<AppState>,
-    _: Admin,
-    Json(c): Json<Config>,
-) -> ApiResult<Json<Config>> {
+pub(super) fn config(values: &Values) -> ApiResult<Config> {
+    let invalid = || {
+        ApiError::bad_request(
+            "Use a private LAN IPv4 address, port 1–65535 and optional charger ID 1–246",
+        )
+    };
+    let c = Config {
+        host: values
+            .get("host")
+            .ok_or_else(invalid)?
+            .parse()
+            .map_err(|_| invalid())?,
+        port: values
+            .get("port")
+            .map_or("502", String::as_str)
+            .parse()
+            .map_err(|_| invalid())?,
+        charger: values
+            .get("charger")
+            .map(|v| v.parse())
+            .transpose()
+            .map_err(|_| invalid())?,
+        enabled: true,
+    };
     if !c.host.is_private() || c.port == 0 || c.charger.is_some_and(|id| !(1..=246).contains(&id)) {
-        return Err(ApiError::bad_request(
-            "Use a private LAN IPv4 address, a valid port and a charger ID from 1 to 246",
-        ));
+        return Err(invalid());
     }
-    let _guard = app.sigenergy.write.lock().await;
-    if c.enabled {
-        let mut socket = None;
-        poll(&c, &mut socket).await.map_err(|error| {
-            let message = connection_error(&error);
-            tracing::warn!(%message, "Sigenergy connection test failed");
-            ApiError::bad_request(message)
-        })?;
+    Ok(c)
+}
+
+pub(super) async fn check(values: &Values) -> ApiResult<()> {
+    poll(&config(values)?, &mut None)
+        .await
+        .map_err(|e| ApiError::bad_request(connection_error(&e)))?;
+    Ok(())
+}
+
+pub(super) async fn migrate(root: &std::path::Path, db: &db::Db) -> Result<()> {
+    let saved = db::kv_get(db, "addon:sigenergy").await?.is_some();
+    let legacy = if saved {
+        None
+    } else {
+        db::kv_get_json::<Config>(db, KEY).await?
+    };
+    if !saved && legacy.is_none() {
+        return Ok(());
     }
-    db::kv_set_json(&app.db, KEY, &c).await?;
-    app.sigenergy.config.send_replace(Some(c.clone()));
-    Ok(Json(c))
+    if !root.join("sigenergy/addon.json").is_file() {
+        super::marketplace::unpack_native(root)?;
+    }
+    if let Some(c) = legacy {
+        let mut values = Values::from([
+            ("host".into(), c.host.to_string()),
+            ("port".into(), c.port.to_string()),
+        ]);
+        if let Some(id) = c.charger {
+            values.insert("charger".into(), id.to_string());
+        }
+        db::kv_set_json(
+            db,
+            "addon:sigenergy",
+            &Settings {
+                enabled: c.enabled,
+                values,
+            },
+        )
+        .await?;
+    }
+    Ok(())
 }
 
 fn connection_error(error: &anyhow::Error) -> String {
@@ -229,7 +260,7 @@ async fn sample(c: &Config, socket: &mut Option<TcpStream>) -> Result<Vec<Value>
     Ok(values)
 }
 
-async fn monitor(app: &AppState, c: &Config) -> Result<()> {
+async fn monitor(app: &AppState, c: &Config, addon: &Addon) -> Result<()> {
     let entities = FIELDS
         .iter()
         .take(if c.charger.is_some() { 14 } else { 12 })
@@ -261,6 +292,7 @@ async fn monitor(app: &AppState, c: &Config) -> Result<()> {
     loop {
         match sample(c, &mut socket).await {
             Ok(values) => {
+                addon.status.send_replace("Running".into());
                 for (sensor, value) in sensors.iter().zip(values) {
                     app.states.set(
                         &sensor.id,
@@ -275,6 +307,7 @@ async fn monitor(app: &AppState, c: &Config) -> Result<()> {
                 }
             }
             Err(_) => {
+                addon.status.send_replace("Reconnecting".into());
                 socket = None;
                 integration::mark_unavailable(app, SOURCE);
             }
@@ -283,20 +316,28 @@ async fn monitor(app: &AppState, c: &Config) -> Result<()> {
     }
 }
 
-pub async fn run(app: AppState) {
-    let mut config = app.sigenergy.config.subscribe();
+pub(super) async fn run(app: AppState, addon: std::sync::Arc<Addon>) {
+    let mut enabled = addon.enabled.subscribe();
     loop {
         integration::mark_unavailable(&app, SOURCE);
-        let current = config.borrow_and_update().clone();
+        let active = *enabled.borrow_and_update();
+        addon
+            .status
+            .send_replace(if active { "Connecting" } else { "Stopped" }.into());
         tokio::select! {
-            _=app.shutdown.cancelled()=>return,
-            _=config.changed()=>continue,
-            _=async{
-                if let Some(c)=current.filter(|c|c.enabled){
-                    if let Err(error)=monitor(&app,&c).await{tracing::warn!(%error,"Sigenergy failed to start");}
-                    tokio::time::sleep(Duration::from_secs(30)).await;
-                }else{std::future::pending::<()>().await;}
-            }=>{}
+            _ = app.shutdown.cancelled() => return,
+            _ = enabled.changed() => continue,
+            _ = async {
+                let c = config(&addon.settings.lock().await.values)?;
+                monitor(&app, &c, &addon).await.map_err(|e| ApiError::bad_request(e.to_string()))
+            }, if active => {
+                addon.status.send_replace("Retrying".into());
+                tokio::select! {
+                    _ = app.shutdown.cancelled() => return,
+                    _ = enabled.changed() => continue,
+                    _ = tokio::time::sleep(Duration::from_secs(30)) => {}
+                }
+            }
         }
     }
 }
@@ -304,6 +345,56 @@ pub async fn run(app: AppState) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn migrate_once_without_reenabling() {
+        let db = db::open_memory().await.unwrap();
+        let root = std::env::temp_dir().join(format!("h2-plant-{}", std::process::id()));
+        migrate(&root, &db).await.unwrap();
+        assert!(!root.exists());
+        db::kv_set_json(
+            &db,
+            KEY,
+            &json!({"host":"192.168.1.15","port":1502,"charger":7,"enabled":true}),
+        )
+        .await
+        .unwrap();
+        migrate(&root, &db).await.unwrap();
+        assert!(root.join("sigenergy/addon.json").is_file());
+        let mut settings: Settings = db::kv_get_json(&db, "addon:sigenergy")
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(settings.enabled);
+        let c = config(&settings.values).unwrap();
+        assert_eq!((c.port, c.charger), (1502, Some(7)));
+        settings.enabled = false;
+        db::kv_set_json(&db, "addon:sigenergy", &settings)
+            .await
+            .unwrap();
+        migrate(&root, &db).await.unwrap();
+        assert!(
+            !db::kv_get_json::<Settings>(&db, "addon:sigenergy")
+                .await
+                .unwrap()
+                .unwrap()
+                .enabled
+        );
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn settings_validation() {
+        let mut v = Values::from([("host".into(), "192.168.1.15".into())]);
+        assert_eq!(config(&v).unwrap().port, 502);
+        for (key, value) in [("port", "0"), ("charger", "247"), ("host", "8.8.8.8")] {
+            let mut bad = v.clone();
+            bad.insert(key.into(), value.into());
+            assert!(config(&bad).is_err());
+        }
+        v.clear();
+        assert!(config(&v).is_err());
+    }
+
     #[test]
     fn plant_registers() {
         let mut data = [0; 72];

@@ -267,6 +267,7 @@ pub async fn bootstrap(State(app): State<AppState>, CurrentUser(u): CurrentUser)
         "config": {
             "location": location(&app).await?,
             "onboarded": onboarding_done(&app).await?,
+            "sigenergy": crate::addons::enabled(&app, "sigenergy"),
             "version": env!("CARGO_PKG_VERSION"),
         },
         "floors": app.registry.floors(),

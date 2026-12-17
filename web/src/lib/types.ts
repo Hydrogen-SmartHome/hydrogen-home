@@ -82,7 +82,7 @@ export interface Location {
 
 export interface Bootstrap {
 	user: User;
-	config: { location: Location | null; onboarded: boolean; version: string };
+	config: { location: Location | null; onboarded: boolean; sigenergy?: boolean; version: string };
 	floors: Floor[];
 	areas: Area[];
 	devices: Device[];

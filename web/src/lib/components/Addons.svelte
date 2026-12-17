@@ -1,5 +1,6 @@
 <script lang="ts">
-	import SigenSetup from "./SigenSetup.svelte";
+	import { hub } from '$lib/hub.svelte';
+	import HouseEditor from './HouseEditor.svelte';
 	import AddonBadge from './AddonBadge.svelte';
 	import { onMount } from 'svelte';
 	import { get, put } from '$lib/api';
@@ -23,6 +24,7 @@
 				const result = await get<Addon[]>('/addons');
 				if (current !== revision) return;
 				addons = result;
+				if (hub.config) hub.config.sigenergy = result.some(a => a.id === 'sigenergy' && a.enabled);
 				message = result.length ? '' : 'Browse the marketplace below to install your first add-on.';
 			} catch {
 				if (current === revision) message = 'Could not refresh add-ons. Retrying…';
@@ -44,6 +46,7 @@
 		revision++;
 		try {
 			addons = await put<Addon[]>('/addons/' + addon.id, save ? { enabled: true, values: draft } : { enabled: !addon.enabled });
+			if (hub.config) hub.config.sigenergy = addons.some(a => a.id === 'sigenergy' && a.enabled);
 			message = '';
 			if (editing === addon.id) {
 				editing = '';
@@ -61,7 +64,6 @@
 	}
 </script>
 
-<SigenSetup />
 <section class="rounded-[20px] bg-surface p-4 shadow-card sm:p-5" aria-labelledby="s-addons">
 	<h3 id="s-addons" class="text-[15px] font-semibold">Installed <span class="ml-1 font-normal text-muted tabular">{addons.length || ''}</span></h3>
 	{#if message}<p class="mt-2 text-sm text-muted">{message}</p>{/if}
@@ -93,6 +95,9 @@
 			</div>
 		</div>
 			<p class="mt-2 text-sm text-muted [overflow-wrap:anywhere]">{addon.id === 'homekit' ? 'Share selected devices with Apple Home and Siri.' : addon.description}</p>
+		{#if addon.id === 'sigenergy'}
+			<div class="mt-3"><HouseEditor /></div>
+		{/if}
 		{#if editing === addon.id}
 			{#if addon.id === 'homekit'}<a class="inline-flex min-h-11 items-center text-sm font-medium text-accent" href="/settings#tokens">Manage API tokens →</a>{/if}
 			<form class="mt-4 grid gap-3" onsubmit={(e) => { e.preventDefault(); toggle(addon, true); }}>

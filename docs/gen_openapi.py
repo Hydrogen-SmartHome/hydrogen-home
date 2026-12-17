@@ -24,8 +24,7 @@ S = {"type": "string"}; I = {"type": "integer"}; N = {"type": "number"}; B = {"t
 NS = {"type": ["string", "null"]}
 
 schemas = {
- "Sigenergy": obj({"host":{"type":"string","format":"ipv4"},"port":{"type":"integer","minimum":1,"maximum":65535},"charger":{"type":["integer","null"],"minimum":1,"maximum":246},"enabled":B},["host","port","enabled"]),
- "Addon": obj({"id": S, "name": S, "description": S, "enabled": B, "status": S}),
+ "Addon": obj({"id": S, "name": S, "description": S, "enabled": B, "status": S, "fields": arr(obj({"key":S,"label":S,"kind":S,"required":B,"saved":B,"value":NS}))}),
  "Error": obj({"error": S}, ["error"]),
  "User": obj({"id": I, "username": S, "display_name": S, "is_admin": B}),
  "ApiToken": obj({"id": I, "name": S, "created_at": I, "last_used_at": {"type": ["integer", "null"]}}),
@@ -80,8 +79,6 @@ paths = {
    "devices": arr(obj({"entity_id": S, "name": S, "kwh": N, "cost": {"type": ["number", "null"]}, "series": arr(N)}))})),
    params=[p("period", where="query", required=False, schema={"enum": ["day", "week", "month", "year"]}), p("date", "YYYY-MM-DD, default today", where="query", required=False)],
    desc="Usage is the sum of increases between meter readings. A drop below 90% of the previous reading is a meter reset.")},
- "/api/sigenergy": {"get":op("Read Sigenergy connection settings (admin)","energy",ok({"anyOf":[R("Sigenergy"),{"type":"null"}]})),
-   "put":op("Test and save local Sigenergy settings (admin)","energy",ok(R("Sigenergy")),body(R("Sigenergy")))},
  "/api/energy/config": {"get": op("Read the energy meter setup", "energy", ok(R("EnergyConfig"))),
    "put": op("Choose energy meters and prices (admin)", "energy", ok(R("EnergyConfig")), body(R("EnergyConfig")))},
  "/api/energy/meters": {"get": op("Sensors that can be energy meters", "energy", ok(arr(obj({"entity_id": S, "name": S, "unit": S, "device_class": NS}))))},
@@ -124,7 +121,7 @@ paths = {
  "/api/marketplace": {"get": op("Browse the add-on marketplace (admin)", "system", ok(obj({"source": S, "digest": S, "items": arr(obj({"id": S, "name": S, "description": S, "version": S, "command": S, "args": arr(S)}))})))},
  "/api/marketplace/{id}": {"post": op("Install a disabled add-on (admin)", "system", ok(arr(R("Addon"))), body(obj({"digest": S}, ["digest"])), ID)},
  "/api/addons": {"get": op("List local add-ons (admin)", "system", ok(arr(R("Addon"))))},
- "/api/addons/{id}": {"put": op("Enable or disable an add-on (admin)", "system", ok(arr(R("Addon"))), body(obj({"enabled": B}, ["enabled"])), ID)},
+ "/api/addons/{id}": {"put": op("Enable or disable an add-on (admin)", "system", ok(arr(R("Addon"))), body(obj({"enabled": B, "values":{"type":"object","additionalProperties":S}}, ["enabled"])), ID)},
  "/api/house/design": {
    "get": op("Shared dashboard house design or null", "system", ok({"type":["object","null"]})),
    "put": op("Save house design or reset with null (admin)", "system", NOC, body({"type":["object","null"]}))},

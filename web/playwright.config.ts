@@ -21,6 +21,7 @@ export default defineConfig({
 		{ name: 'phone', use: { ...devices['Pixel 7'] }, grep: /@phone/, dependencies: ['desktop'] }
 	],
 	webServer: {
+		env: { H2_ADDONS_DIR: join(data, 'addons'), H2_MARKETPLACE_REPO: 'bundled' },
 		command: `${bin} --data ${data} --demo --no-mqtt --bind 127.0.0.1:${port}`,
 		url: `http://127.0.0.1:${port}/api/health`,
 		reuseExistingServer: false,

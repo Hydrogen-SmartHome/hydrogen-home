@@ -8,7 +8,10 @@ test('admin can customize the dashboard house and restore the original', async (
 	await expect(page.getByRole('heading', {level:1})).toContainText('Ada');
 
 	const button = (name:string) => page.getByRole('button', {name, exact:true});
-	await page.goto('/settings#general');
+	const {digest} = await (await page.request.get('/api/marketplace')).json();
+	const installed = await page.request.post('/api/marketplace/sigenergy', {data:{digest}});
+	expect(installed.ok()).toBeTruthy();
+	await page.goto('/settings#addons');
 	await button('Customize house').click();
 	await button('Design a house').click();
 	await page.getByLabel('Siding').fill('#cc0088');
@@ -23,10 +26,11 @@ test('admin can customize the dashboard house and restore the original', async (
 	expect(design.colors[0]).toBe('#cc0088');
 	expect(design.paths[0]).toMatch(/^M\d+ \d+ L\d+ \d+$/);
 	await page.goto('/energy');
-	await expect(page.getByLabel('Custom house', {exact:true})).toBeVisible();
+	await expect(page.getByLabel('Sigenergy power flow')).toHaveCount(0);
 
-	await page.goto('/settings#general');
+	await page.goto('/settings#addons');
 	await button('Customize house').click();
+	await expect(page.getByLabel('Siding')).toHaveValue('#cc0088');
 	await button('Restore original').click();
 	await button('Save house').click();
 	await expect(page.getByText('House saved for everyone.')).toBeVisible();
