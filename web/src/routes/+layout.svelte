@@ -55,6 +55,7 @@
 
 	let wakeLock: { release(): Promise<void> } | null = null;
 	async function keepAwake() {
+		if (!ui.kiosk) return;
 		try {
 			wakeLock = await (navigator as any).wakeLock?.request('screen');
 		} catch {
@@ -63,7 +64,9 @@
 	}
 
 	onMount(() => {
-		const kiosk = page.url.searchParams.has('kiosk') || sessionStorage.getItem('h2.kiosk') === '1';
+		// ?kiosk=0 (or the exit button) leaves wall-panel mode; it otherwise sticks for the tab.
+		if (page.url.searchParams.get('kiosk') === '0') sessionStorage.removeItem('h2.kiosk');
+		const kiosk = (page.url.searchParams.has('kiosk') && page.url.searchParams.get('kiosk') !== '0') || sessionStorage.getItem('h2.kiosk') === '1';
 		if (kiosk) {
 			ui.kiosk = true;
 			sessionStorage.setItem('h2.kiosk', '1');
@@ -78,6 +81,14 @@
 			wakeLock?.release();
 		};
 	});
+
+	function exitKiosk() {
+		sessionStorage.removeItem('h2.kiosk');
+		ui.kiosk = false;
+		wakeLock?.release();
+		wakeLock = null;
+		if (page.url.searchParams.has('kiosk')) goto('/', { replaceState: true });
+	}
 
 	function onkeydown(e: KeyboardEvent) {
 		if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -101,6 +112,14 @@
 		<div class="size-10 animate-pulse rounded-2xl bg-surface-3"></div>
 	</div>
 {:else}
+	{#if ui.kiosk}
+		<button
+			class="chrome fixed top-[max(0.75rem,env(safe-area-inset-top))] right-3 z-30 flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-muted opacity-60 transition hover:opacity-100 focus-visible:opacity-100"
+			onclick={exitKiosk}
+		>
+			<Icon name="x" size={15} stroke={2.4} />Exit wall panel
+		</button>
+	{/if}
 	{#if !ui.kiosk}
 		<header class="bar sticky top-0 z-30 border-b border-line/60">
 			<div class="mx-auto flex h-13 max-w-6xl items-center gap-2 px-4 sm:h-14 sm:px-6">
@@ -147,14 +166,14 @@
 					{#if people.length}<span class="tabular">{peopleHome}/{people.length}</span>{/if}
 				</a>
 				<button
-					class="grid size-9 place-items-center rounded-full bg-surface-2/80 text-ink transition hover:bg-surface-3 sm:flex sm:h-9 sm:w-auto sm:gap-2 sm:px-3.5 sm:text-[13px] sm:text-muted"
+					class="grid size-9 shrink-0 place-items-center rounded-full bg-surface-2/80 text-ink transition hover:bg-surface-3 lg:flex lg:h-9 lg:w-auto lg:gap-2 lg:px-3.5 lg:text-[13px] lg:text-muted"
 					onclick={() => (ui.palette = true)}
 					aria-label="Search"
 					aria-keyshortcuts="Control+K Meta+K"
 				>
 					<Icon name="search" size={17} />
-					<span class="hidden sm:inline">Search</span>
-					<kbd class="hidden font-sans text-xs text-faint md:inline">⌘K</kbd>
+					<span class="hidden lg:inline">Search</span>
+					<kbd class="hidden font-sans text-xs text-faint lg:inline">⌘K</kbd>
 				</button>
 			</div>
 		</header>
