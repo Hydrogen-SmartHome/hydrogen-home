@@ -97,7 +97,7 @@ pub async fn setup(app: &Arc<App>) -> Result<()> {
     let a = app.clone();
     tokio::spawn(async move {
         while let Some((cmd, reply)) = rx.recv().await {
-            let _ = reply.send(handle(&a, &cmd));
+            let _ = reply.send(handle(&a, &cmd).map(|()| Value::Null));
         }
     });
     tokio::spawn(simulate(app.clone()));

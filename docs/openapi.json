@@ -677,10 +677,1484 @@
       "description": "raw: [ts, value]; 5m/1h: [ts, mean, min, max, last]"
      }
     }
+   },
+   "EnergyConfig": {
+    "type": "object",
+    "properties": {
+     "grid_import": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "grid_export": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "solar": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "battery_charge": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "battery_discharge": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "devices": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "price": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "export_price": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "currency": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   },
+   "Person": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "user_id": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "trackers": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "share_location": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Zone": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "latitude": {
+      "type": "number"
+     },
+     "longitude": {
+      "type": "number"
+     },
+     "radius_m": {
+      "type": "number"
+     }
+    }
+   },
+   "ZoneInput": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "latitude": {
+      "type": "number"
+     },
+     "longitude": {
+      "type": "number"
+     },
+     "radius_m": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "name",
+     "latitude",
+     "longitude",
+     "radius_m"
+    ]
+   },
+   "PresenceSettings": {
+    "type": "object",
+    "properties": {
+     "home_radius_m": {
+      "type": "number"
+     },
+     "stale_after_min": {
+      "type": "integer"
+     },
+     "stale_is_away": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Card": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "type": {
+      "enum": [
+       "entity",
+       "history",
+       "camera",
+       "scene",
+       "heading",
+       "energy",
+       "people"
+      ]
+     },
+     "entity_id": {
+      "type": "string"
+     },
+     "scene_id": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "hours": {
+      "type": "integer"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "h": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "type"
+    ]
+   },
+   "Layouts": {
+    "type": "object",
+    "properties": {
+     "phone": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Card"
+      }
+     },
+     "panel": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Card"
+      }
+     },
+     "panel_columns": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 8
+     }
+    }
+   },
+   "Dashboard": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "icon": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "draft": {
+      "$ref": "#/components/schemas/Layouts"
+     },
+     "published": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/Layouts"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "updated_at": {
+      "type": "integer"
+     },
+     "published_at": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "unpublished_changes": {
+      "type": "boolean"
+     }
+    }
+   },
+   "DashboardSummary": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "icon": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "published": {
+      "type": "boolean"
+     },
+     "unpublished_changes": {
+      "type": "boolean"
+     },
+     "updated_at": {
+      "type": "integer"
+     },
+     "published_at": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     }
+    }
    }
   }
  },
  "paths": {
+  "/api/energy": {
+   "get": {
+    "summary": "Energy use for a day, week, month or year",
+    "tags": [
+     "energy"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "period": {
+           "type": "string"
+          },
+          "date": {
+           "type": "string"
+          },
+          "edges": {
+           "type": "array",
+           "items": {
+            "type": "integer"
+           }
+          },
+          "now": {
+           "type": "integer"
+          },
+          "configured": {
+           "type": "boolean"
+          },
+          "series": {
+           "type": "object",
+           "additionalProperties": {
+            "type": "array",
+            "items": {
+             "type": "number"
+            }
+           },
+           "description": "kWh per bucket: grid_import, grid_export, solar, battery_charge, battery_discharge, consumption"
+          },
+          "totals": {
+           "type": "object",
+           "additionalProperties": {
+            "type": [
+             "number",
+             "null"
+            ]
+           }
+          },
+          "price": {
+           "type": [
+            "number",
+            "null"
+           ]
+          },
+          "export_price": {
+           "type": [
+            "number",
+            "null"
+           ]
+          },
+          "currency": {
+           "type": "string"
+          },
+          "devices": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "entity_id": {
+              "type": "string"
+             },
+             "name": {
+              "type": "string"
+             },
+             "kwh": {
+              "type": "number"
+             },
+             "cost": {
+              "type": [
+               "number",
+               "null"
+              ]
+             },
+             "series": {
+              "type": "array",
+              "items": {
+               "type": "number"
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "description": "",
+      "schema": {
+       "enum": [
+        "day",
+        "week",
+        "month",
+        "year"
+       ]
+      }
+     },
+     {
+      "name": "date",
+      "in": "query",
+      "required": false,
+      "description": "YYYY-MM-DD, default today",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "description": "Usage is the sum of increases between meter readings. A drop below 90% of the previous reading is a meter reset."
+   }
+  },
+  "/api/energy/config": {
+   "get": {
+    "summary": "Read the energy meter setup",
+    "tags": [
+     "energy"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EnergyConfig"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "summary": "Choose energy meters and prices (admin)",
+    "tags": [
+     "energy"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EnergyConfig"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EnergyConfig"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/energy/meters": {
+   "get": {
+    "summary": "Sensors that can be energy meters",
+    "tags": [
+     "energy"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "entity_id": {
+            "type": "string"
+           },
+           "name": {
+            "type": "string"
+           },
+           "unit": {
+            "type": "string"
+           },
+           "device_class": {
+            "type": [
+             "string",
+             "null"
+            ]
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/presence": {
+   "get": {
+    "summary": "People, zones and presence settings",
+    "tags": [
+     "presence"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "people": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Person"
+           }
+          },
+          "zones": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Zone"
+           }
+          },
+          "settings": {
+           "$ref": "#/components/schemas/PresenceSettings"
+          },
+          "anyone_home": {
+           "type": [
+            "boolean",
+            "null"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/presence/people": {
+   "post": {
+    "summary": "Add a person (admin)",
+    "tags": [
+     "presence"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Person"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "user_id": {
+          "type": [
+           "integer",
+           "null"
+          ]
+         },
+         "trackers": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        },
+        "required": [
+         "name"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/presence/people/{id}": {
+   "put": {
+    "summary": "Edit a person (admin)",
+    "tags": [
+     "presence"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Person"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "user_id": {
+          "type": [
+           "integer",
+           "null"
+          ]
+         },
+         "trackers": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        },
+        "required": [
+         "name"
+        ]
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   },
+   "delete": {
+    "summary": "Remove a person (admin)",
+    "tags": [
+     "presence"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "deleted": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/presence/zones": {
+   "post": {
+    "summary": "Add a zone (admin)",
+    "tags": [
+     "presence"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Zone"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ZoneInput"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/presence/zones/{id}": {
+   "put": {
+    "summary": "Edit a zone (admin)",
+    "tags": [
+     "presence"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Zone"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ZoneInput"
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   },
+   "delete": {
+    "summary": "Delete a zone (admin)",
+    "tags": [
+     "presence"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "deleted": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/presence/settings": {
+   "put": {
+    "summary": "Change presence rules (admin)",
+    "tags": [
+     "presence"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PresenceSettings"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PresenceSettings"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/presence/sharing": {
+   "put": {
+    "summary": "Turn sharing of your own location on or off",
+    "tags": [
+     "presence"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "person": {
+           "type": "string"
+          },
+          "share_location": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "share": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "share"
+        ]
+       }
+      }
+     }
+    },
+    "description": "Only the person linked to the signed-in account can change this. Turning it off deletes the stored position."
+   }
+  },
+  "/api/presence/location": {
+   "post": {
+    "summary": "Report your current position",
+    "tags": [
+     "presence"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "place": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "latitude": {
+          "type": "number"
+         },
+         "longitude": {
+          "type": "number"
+         },
+         "accuracy": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "latitude",
+         "longitude"
+        ]
+       }
+      }
+     }
+    },
+    "description": "Requires a linked person with sharing turned on; otherwise 403."
+   }
+  },
+  "/api/presence/away-routine": {
+   "post": {
+    "summary": "Create an editable away routine automation (admin)",
+    "tags": [
+     "presence"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/dashboards": {
+   "get": {
+    "summary": "List dashboards",
+    "tags": [
+     "dashboards"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/DashboardSummary"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "description": "Non-admins only see published dashboards."
+   },
+   "post": {
+    "summary": "Create a dashboard (admin)",
+    "tags": [
+     "dashboards"
+    ],
+    "responses": {
+     "201": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Dashboard"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "icon": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "copy_from": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "name"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/dashboards/{id}": {
+   "get": {
+    "summary": "Read a dashboard",
+    "tags": [
+     "dashboards"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Dashboard"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "description": "The draft is only included for admins."
+   },
+   "put": {
+    "summary": "Rename a dashboard or save its draft (admin)",
+    "tags": [
+     "dashboards"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DashboardSummary"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "icon": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "draft": {
+          "$ref": "#/components/schemas/Layouts"
+         }
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   },
+   "delete": {
+    "summary": "Delete a dashboard (admin)",
+    "tags": [
+     "dashboards"
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/dashboards/{id}/publish": {
+   "post": {
+    "summary": "Publish the draft (admin)",
+    "tags": [
+     "dashboards"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DashboardSummary"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/dashboards/{id}/discard": {
+   "post": {
+    "summary": "Reset the draft to the published version (admin)",
+    "tags": [
+     "dashboards"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DashboardSummary"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/integrations/{name}/actions/{action}": {
+   "post": {
+    "summary": "Run an integration action (admin)",
+    "tags": [
+     "system"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "result": {}
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "data": {
+          "type": "object"
+         },
+         "timeout_s": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300
+         }
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "name",
+      "in": "path",
+      "required": true,
+      "description": "Integration name",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "action",
+      "in": "path",
+      "required": true,
+      "description": "e.g. permit_join, commission",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "description": "Sent to the integration on h2/<name>/action. See docs/protocol.md#actions."
+   }
+  },
   "/api/helpers": {
    "post": {
     "summary": "Create a helper or edit one by id (admin)",

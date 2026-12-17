@@ -14,7 +14,8 @@ Unique ids may not contain `/`, `+` or `#`.
 | `h2/<name>/state/<entity_uid>` | integration → core | yes | State report |
 | `h2/<name>/event/<entity_uid>` | integration → core | no | `{"event": "press", "data": {}}` |
 | `h2/<name>/command/<entity_uid>` | core → integration | no | Command |
-| `h2/<name>/result` | integration → core | no | `{"id": 7, "ok": true}` or `{"id": 7, "ok": false, "error": "..."}` |
+| `h2/<name>/action` | core → integration | no | Action (see [Actions](#actions)) |
+| `h2/<name>/result` | integration → core | no | `{"id": 7, "ok": true}` or `{"id": 7, "ok": false, "error": "..."}`, optionally with `"data"` |
 
 ## Lifecycle
 
@@ -90,6 +91,28 @@ command; report the resulting state separately. The core resolves `toggle` and
 | `lock` | `lock`, `unlock`, `open` |
 | `media_player` | `turn_on`, `turn_off`, `play`, `pause`, `stop`, `next`, `previous`, `set_volume` {`volume`}, `mute`, `select_source` {`source`} |
 | `camera` | `snapshot` |
+
+## Actions
+
+Some requests aren't about one entity: open the Zigbee network for pairing, commission
+a Matter device. Admins send them with `POST /api/integrations/<name>/actions/<action>`
+and a body of `{"data": {...}, "timeout_s": 30}`. The core publishes
+
+```json
+{"id": 43, "action": "permit_join", "data": {"seconds": 120}}
+```
+
+on `h2/<name>/action` and waits up to `timeout_s` (1–300, default 30) for a result.
+A result for an action may carry data, which the API returns as `{"result": ...}`:
+
+```json
+{"id": 43, "ok": true, "data": {"open_for": 120}}
+```
+
+Subscribe to `h2/<name>/action` alongside `h2/<name>/command/+`. In the Rust SDK an
+action arrives as a `Command` whose `is_action()` is true (`service` holds the action
+name); answer with `ok_with(data)`. In the Python SDK register `@h2.on_action`; return
+the result data, or a future for asyncio code.
 
 ## Broker access
 

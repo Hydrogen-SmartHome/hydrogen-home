@@ -338,7 +338,7 @@ async fn group_call(app: &App, cmd: crate::services::Command) -> crate::services
     if failures > 0 {
         return Err(format!("{failures} group members did not respond"));
     }
-    Ok(())
+    Ok(serde_json::Value::Null)
 }
 
 pub fn start(app: AppState) {

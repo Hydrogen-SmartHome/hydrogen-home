@@ -23,7 +23,8 @@ pub struct Command {
     pub data: Value,
 }
 
-pub type Reply = Result<(), String>;
+/// What an integration answered: optional result data, or an error message.
+pub type Reply = Result<Value, String>;
 pub type Request = (Command, oneshot::Sender<Reply>);
 
 #[derive(Debug, thiserror::Error, PartialEq)]
@@ -78,10 +79,28 @@ impl Hub {
         let (tx, rx) = oneshot::channel();
         sink.send((cmd, tx)).await.map_err(|_| ServiceError::Offline(e.integration.clone()))?;
         match tokio::time::timeout(timeout, rx).await {
-            Ok(Ok(Ok(()))) => Ok(()),
+            Ok(Ok(Ok(_))) => Ok(()),
             Ok(Ok(Err(msg))) => Err(ServiceError::Failed(msg)),
             Ok(Err(_)) => Err(ServiceError::Offline(e.integration.clone())),
             Err(_) => Err(ServiceError::Timeout(e.id.clone())),
+        }
+    }
+}
+
+impl Hub {
+    /// Ask an integration to do something that isn't about one entity (start pairing,
+    /// commission a device...). Sent on `h2/<name>/action`; the reply may carry data.
+    pub async fn action(&self, integration: &str, action: &str, data: Value, timeout: Duration) -> Result<Value, ServiceError> {
+        let sink = self.sinks.read().unwrap().get(integration).cloned();
+        let Some(sink) = sink else { return Err(ServiceError::Offline(integration.to_string())) };
+        let cmd = Command { id: self.next_id(), entity_id: String::new(), unique_id: String::new(), service: action.into(), data };
+        let (tx, rx) = oneshot::channel();
+        sink.send((cmd, tx)).await.map_err(|_| ServiceError::Offline(integration.to_string()))?;
+        match tokio::time::timeout(timeout, rx).await {
+            Ok(Ok(Ok(v))) => Ok(v),
+            Ok(Ok(Err(msg))) => Err(ServiceError::Failed(msg)),
+            Ok(Err(_)) => Err(ServiceError::Offline(integration.to_string())),
+            Err(_) => Err(ServiceError::Timeout(integration.to_string())),
         }
     }
 }

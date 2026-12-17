@@ -176,11 +176,18 @@ impl Options {
 
 /// A command from the core. Reply exactly once with `ok()` or `fail()`; dropping it
 /// without replying makes the caller time out.
+///
+/// Integration actions (requests that aren't about one entity, such as "start
+/// pairing") arrive as commands with an empty `entity_id`; `service` is the action
+/// name. See [`Command::is_action`] and [`Command::ok_with`].
 #[derive(Debug, Deserialize)]
 pub struct Command {
     pub id: u64,
+    #[serde(default)]
     pub entity_id: String,
+    #[serde(default)]
     pub unique_id: String,
+    #[serde(alias = "action")]
     pub service: String,
     #[serde(default)]
     pub data: Value,
@@ -193,8 +200,18 @@ impl Command {
         self.data.get(key).and_then(Value::as_f64)
     }
 
+    /// True for an integration action rather than an entity command.
+    pub fn is_action(&self) -> bool {
+        self.entity_id.is_empty()
+    }
+
     pub async fn ok(self) {
         self.respond(json!({"id": self.id, "ok": true})).await
+    }
+
+    /// Acknowledge with result data (for actions, e.g. a pairing code).
+    pub async fn ok_with(self, data: Value) {
+        self.respond(json!({"id": self.id, "ok": true, "data": data})).await
     }
 
     pub async fn fail(self, error: impl Into<String>) {
@@ -309,6 +326,7 @@ impl Integration {
 
     async fn on_connect(&self, status: &str) -> Result<()> {
         self.client.subscribe(format!("h2/{}/command/+", self.name), QoS::AtLeastOnce).await?;
+        self.client.subscribe(format!("h2/{}/action", self.name), QoS::AtLeastOnce).await?;
         // Re-send everything: the broker may have restarted with the core and lost retained messages.
         let (disc, states) = {
             let c = self.cache.lock().unwrap();
@@ -411,6 +429,15 @@ mod tests {
         assert_eq!(serde_json::to_value(&e).unwrap(), json!({"unique_id": "t1", "kind": "binary_sensor", "name": "Door", "device_class": "door"}));
         let d = Device::new("d1", "Hub").area("Hallway");
         assert_eq!(serde_json::to_value(&d).unwrap(), json!({"unique_id": "d1", "name": "Hub", "suggested_area": "Hallway"}));
+    }
+
+    #[test]
+    fn actions_parse_as_commands() {
+        let c: Command = serde_json::from_value(json!({"id": 3, "action": "permit_join", "data": {"seconds": 60}})).unwrap();
+        assert!(c.is_action());
+        assert_eq!(c.service, "permit_join");
+        let c: Command = serde_json::from_value(json!({"id": 4, "entity_id": "light.a", "unique_id": "a", "service": "turn_on"})).unwrap();
+        assert!(!c.is_action());
     }
 
     #[test]

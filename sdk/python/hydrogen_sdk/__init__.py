@@ -18,6 +18,18 @@ re-announcing after reconnects and command acknowledgements.
     h2.announce(Device("plug-1", "Desk Plug"), [Entity("plug-1", "switch", "Desk Plug")])
     h2.set_state("plug-1", "off")
     h2.run_forever()
+
+Actions are requests that aren't about one entity, such as "start pairing". Their
+handler may return data for the caller:
+
+    @h2.on_action
+    def act(action):
+        if action.action == "permit_join":
+            return {"seconds": open_network(action.data.get("seconds", 60))}
+        raise ValueError("unknown action")
+
+Handlers run on the MQTT thread. For asyncio code, return the future from
+``asyncio.run_coroutine_threadsafe(...)``; the reply is sent when it completes.
 """
 
 from __future__ import annotations
@@ -31,7 +43,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 import paho.mqtt.client as mqtt
 
-__all__ = ["Integration", "Device", "Entity", "Command", "KINDS"]
+__all__ = ["Integration", "Device", "Entity", "Command", "Action", "KINDS"]
 
 KINDS = ("light", "switch", "sensor", "binary_sensor", "climate", "cover", "lock", "media_player", "camera")
 _NAME = re.compile(r"^[a-z0-9_-]{1,64}$")
@@ -78,6 +90,13 @@ class Command:
     data: Dict[str, Any] = field(default_factory=dict)
 
 
+@dataclass
+class Action:
+    id: int
+    action: str
+    data: Dict[str, Any] = field(default_factory=dict)
+
+
 class Integration:
     def __init__(self, name: str, host: str = "127.0.0.1", port: int = 1883,
                  username: Optional[str] = None, password: Optional[str] = None) -> None:
@@ -88,7 +107,8 @@ class Integration:
         self._lock = threading.Lock()
         self._discovery: Dict[str, dict] = {}
         self._states: Dict[str, dict] = {}
-        self._handler: Optional[Callable[[Command], None]] = None
+        self._handler: Optional[Callable[[Command], Any]] = None
+        self._action_handler: Optional[Callable[[Action], Any]] = None
         self._client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"h2-{name}-{os.getpid()}")
         if username:
             self._client.username_pw_set(username, password)
@@ -118,6 +138,7 @@ class Integration:
         if reason_code.is_failure:
             return
         client.subscribe(self._topic("command/+"), qos=1)
+        client.subscribe(self._topic("action"), qos=1)
         with self._lock:
             discovery, states = dict(self._discovery), dict(self._states)
         for uid, payload in discovery.items():
@@ -127,23 +148,40 @@ class Integration:
         self._publish("status", "online")
 
     def _on_message(self, client, userdata, msg) -> None:
+        is_action = msg.topic == self._topic("action")
         try:
             raw = json.loads(msg.payload)
-            cmd = Command(raw["id"], raw["entity_id"], raw["unique_id"], raw["service"], raw.get("data") or {})
-        except (ValueError, KeyError):
+            if is_action:
+                req: Any = Action(raw["id"], raw["action"], raw.get("data") or {})
+            else:
+                req = Command(raw["id"], raw["entity_id"], raw["unique_id"], raw["service"], raw.get("data") or {})
+        except (ValueError, KeyError, TypeError):
             return
-        if self._handler is None:
-            self._reply(cmd.id, False, "integration has no command handler")
+        handler = self._action_handler if is_action else self._handler
+        if handler is None:
+            self._reply(req.id, False, f"integration has no {'action' if is_action else 'command'} handler")
             return
         try:
-            self._handler(cmd)
+            result = handler(req)
         except Exception as e:  # noqa: BLE001 - every failure is reported to the caller
-            self._reply(cmd.id, False, str(e) or type(e).__name__)
-        else:
-            self._reply(cmd.id, True)
+            self._reply(req.id, False, str(e) or type(e).__name__)
+            return
+        self._finish(req.id, result)
 
-    def _reply(self, cmd_id: int, ok: bool, error: Optional[str] = None) -> None:
-        self._publish("result", _clean({"id": cmd_id, "ok": ok, "error": error}), retain=False)
+    def _finish(self, req_id: int, result: Any) -> None:
+        """Reply now, or once a returned future completes."""
+        if hasattr(result, "add_done_callback"):
+            def done(f: Any) -> None:
+                try:
+                    self._finish(req_id, f.result())
+                except Exception as e:  # noqa: BLE001
+                    self._reply(req_id, False, str(e) or type(e).__name__)
+            result.add_done_callback(done)
+            return
+        self._reply(req_id, True, data=result)
+
+    def _reply(self, cmd_id: int, ok: bool, error: Optional[str] = None, data: Any = None) -> None:
+        self._publish("result", _clean({"id": cmd_id, "ok": ok, "error": error, "data": data}), retain=False)
 
     def connect(self) -> None:
         self._client.connect_async(self._host, self._port, keepalive=15)
@@ -165,9 +203,14 @@ class Integration:
 
     # ---- API ----
 
-    def on_command(self, fn: Callable[[Command], None]) -> Callable[[Command], None]:
+    def on_command(self, fn: Callable[[Command], Any]) -> Callable[[Command], Any]:
         """Register the command handler. Return normally to acknowledge; raise to fail."""
         self._handler = fn
+        return fn
+
+    def on_action(self, fn: Callable[[Action], Any]) -> Callable[[Action], Any]:
+        """Register the action handler. Its return value is sent back as result data."""
+        self._action_handler = fn
         return fn
 
     def announce(self, device: Optional[Device], entities: List[Entity]) -> None:

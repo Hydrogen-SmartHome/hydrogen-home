@@ -1,5 +1,6 @@
 //! HTTP API: REST under /api, WebSocket at /api/ws, metrics at /metrics, UI everywhere else.
 
+mod actions;
 mod automations;
 mod rest;
 mod ws;
@@ -174,6 +175,7 @@ pub fn router(app: AppState) -> Router {
         .route("/areas/{id}", put(rest::update_area).delete(rest::delete_area))
         .route("/floors", get(rest::list_floors).post(rest::create_floor))
         .route("/floors/{id}", put(rest::update_floor).delete(rest::delete_floor))
+        .route("/integrations/{name}/actions/{action}", post(actions::run))
         .route("/services", get(rest::list_services))
         .route("/services/{domain}/{service}", post(rest::call_service))
         .route("/history/{id}", get(rest::history))

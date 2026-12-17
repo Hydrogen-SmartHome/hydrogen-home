@@ -108,6 +108,8 @@ struct ResultMsg {
     ok: bool,
     #[serde(default)]
     error: Option<String>,
+    #[serde(default)]
+    data: Value,
 }
 
 #[derive(Deserialize)]
@@ -144,8 +146,12 @@ impl Bridge {
                     p.retain(|_, (tx, at)| !tx.is_closed() && at.elapsed() < Duration::from_secs(60));
                     p.insert(cmd.id, (reply, Instant::now()));
                 }
-                let topic = format!("h2/{name}/command/{}", cmd.unique_id);
-                let payload = serde_json::to_vec(&cmd).unwrap_or_default();
+                // Commands without an entity are integration actions.
+                let (topic, payload) = if cmd.entity_id.is_empty() {
+                    (format!("h2/{name}/action"), serde_json::to_vec(&serde_json::json!({"id": cmd.id, "action": cmd.service, "data": cmd.data})).unwrap_or_default())
+                } else {
+                    (format!("h2/{name}/command/{}", cmd.unique_id), serde_json::to_vec(&cmd).unwrap_or_default())
+                };
                 app.metrics.mqtt_messages_out.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 if let Err(e) = client.publish(topic, QoS::AtLeastOnce, false, payload).await {
                     if let Some((tx, _)) = pending.lock().unwrap().remove(&cmd.id) {
@@ -212,7 +218,7 @@ impl Bridge {
             "result" => {
                 let m: ResultMsg = serde_json::from_slice(payload).context("bad result payload")?;
                 if let Some((tx, _)) = self.pending.lock().unwrap().remove(&m.id) {
-                    let _ = tx.send(if m.ok { Ok(()) } else { Err(m.error.unwrap_or_else(|| "failed".into())) });
+                    let _ = tx.send(if m.ok { Ok(m.data) } else { Err(m.error.unwrap_or_else(|| "failed".into())) });
                 }
             }
             _ => {}
