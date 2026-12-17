@@ -36,4 +36,10 @@ test('dashboard asks who is here, greets them and returns after the idle time', 
 	await picker.getByRole('button', { name: /^Jonas/ }).click();
 	await page.getByRole('button', { name: 'Not Jonas?' }).click();
 	await expect(picker).toBeVisible();
+
+	// A fresh dashboard must ask again even before the idle timeout.
+	await picker.getByRole('button', { name: /^Mia/ }).click();
+	await expect(picker).toBeHidden();
+	await page.reload();
+	await expect(picker).toBeVisible();
 });

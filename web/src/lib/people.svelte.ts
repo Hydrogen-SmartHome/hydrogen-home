@@ -5,7 +5,6 @@ import { get } from './api';
 
 const ENABLED = 'h2.picker';
 const MINUTES = 'h2.pickerMinutes';
-const CURRENT = 'h2.person';
 
 export type Person = { id: string; name: string; state: string | null; is_me?: boolean };
 
@@ -16,10 +15,9 @@ function read(key: string): string | null {
 		return null;
 	}
 }
-function write(key: string, value: string | null) {
+function write(key: string, value: string) {
 	try {
-		if (value === null) localStorage.removeItem(key);
-		else localStorage.setItem(key, value);
+		localStorage.setItem(key, value);
 	} catch {
 		/* storage blocked: the setting lasts for this visit */
 	}
@@ -53,16 +51,12 @@ class People {
 		} catch {
 			this.list = [];
 		}
-		const saved = read(CURRENT);
-		this.current = this.list.find((p) => p.id === saved) ?? null;
 		this.loaded = true;
-		if (this.current) this.arm();
 		this.listen();
 	}
 
 	pick(p: Person) {
 		this.current = p;
-		write(CURRENT, p.id);
 		this.greeting = `${hello()}, ${p.name}`;
 		if (this.greetTimer) clearTimeout(this.greetTimer);
 		this.greetTimer = setTimeout(() => (this.greeting = null), 1800);
@@ -73,7 +67,6 @@ class People {
 	reset() {
 		this.current = null;
 		this.greeting = null;
-		write(CURRENT, null);
 		if (this.timer) clearTimeout(this.timer);
 		this.timer = null;
 	}
