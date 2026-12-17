@@ -65,6 +65,11 @@ pub fn report_event(app: &App, integration: &str, unique_id: &str, event: String
         .registry
         .entity_by_unique(integration, unique_id)
         .ok_or_else(|| anyhow!("{integration}: event for unknown entity {unique_id}"))?;
+    if integration == "vesync" && event == "cooking_finished" {
+        let basket = data.get("basket").and_then(Value::as_str).unwrap_or("Basket");
+        let name = e.capabilities.get("appliance").and_then(Value::as_str).unwrap_or("COSORI");
+        app.automations.notify(app, format!("{basket} has finished cooking."), Some(name.into()), "VeSync");
+    }
     app.bus.send(Event::Device { entity_id: e.id, event, data });
     Ok(())
 }

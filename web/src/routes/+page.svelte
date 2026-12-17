@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Fryers from '$lib/components/Fryers.svelte';
 	import SigenHouse from "$lib/components/SigenHouse.svelte";
 	import { people } from '$lib/people.svelte';
 	import { hub } from '$lib/hub.svelte';
@@ -101,6 +102,7 @@
 	</div>
 {/if}
 
+{#if !term && !category && floor === null}<Fryers />{/if}
 {#if hub.config?.sigenergy && !term && !category && floor === null}<SigenHouse home />{/if}
 <a href="/household" class="mb-5 flex min-h-14 items-center gap-3 rounded-2xl bg-surface px-4 shadow-card">
 	<Icon name="layers" class="text-accent" /><span class="font-semibold">Household</span>

@@ -272,7 +272,7 @@ fn validate(fields: &[Field], old: &Values, body: &Toggle) -> ApiResult<Values> 
     let mut values = Values::new();
     let changed = fields
         .iter()
-        .filter(|f| f.kind == "url" || f.key == "BAMBU_HOST" || f.key == "BAMBU_SERIAL" || f.key == "REMOTE_HOST")
+        .filter(|f| f.kind == "url" || f.key == "BAMBU_HOST" || f.key == "BAMBU_SERIAL" || f.key == "REMOTE_HOST" || f.key == "VESYNC_EMAIL")
         .any(|f| {
             body.values
                 .get(&f.key)
@@ -283,7 +283,7 @@ fn validate(fields: &[Field], old: &Values, body: &Toggle) -> ApiResult<Values> 
             .values
             .get(&f.key)
             .or_else(|| old.get(&f.key))
-            .map(|s| s.trim())
+            .map(|s| if f.kind == "password" { s.as_str() } else { s.trim() })
             .unwrap_or("");
         if f.kind == "password" {
             if changed && (f.required || old.contains_key(&f.key)) && body.values.get(&f.key).is_none_or(|s| s.trim().is_empty()) {
@@ -300,6 +300,8 @@ fn validate(fields: &[Field], old: &Values, body: &Toggle) -> ApiResult<Values> 
             continue;
         }
         let valid = match f.key.as_str() {
+            "VESYNC_EMAIL" => value.contains('@') && !value.contains(char::is_whitespace),
+            "VESYNC_COUNTRY" => value.len() == 2 && value.bytes().all(|c| c.is_ascii_alphabetic()),
             "REMOTE_HOST" => value.parse::<std::net::Ipv4Addr>().is_ok_and(|ip| ip.is_private()),
             "WII_PORT" => value.parse::<u16>().is_ok_and(|port| port != 0),
             "PS_PIN" => value.len() == 8 && value.bytes().all(|c| c.is_ascii_digit()),

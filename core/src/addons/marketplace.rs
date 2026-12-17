@@ -111,6 +111,16 @@ async fn load() -> anyhow::Result<(String, String, BTreeMap<String, Package>)> {
             ]),
         });
     }
+    let mut files = BTreeMap::new();
+    for (name, data) in [
+        ("addon.json", include_str!("../../../marketplace/vesync/addon.json")),
+        ("fryer.py", include_str!("../../../marketplace/vesync/fryer.py")),
+        ("requirements.txt", include_str!("../../../marketplace/vesync/requirements.txt")),
+    ] {
+        hash.update(data);
+        files.insert(name.into(), data.into());
+    }
+    packages.insert("vesync".into(), Package { version: "1.0.0".into(), files });
     let digest = hash.finalize();
     Ok((source, format!("{digest:x}"), packages))
 }

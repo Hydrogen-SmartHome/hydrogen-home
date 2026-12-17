@@ -1,0 +1,11 @@
+{
+  "name": "COSORI · VeSync",
+  "description": "Sign in with your VeSync cloud account to discover supported air fryers. View basket timers and targets, end cooking and receive ready notifications. Start cooking on the appliance.",
+  "command": "python3",
+  "args": ["fryer.py"],
+  "fields": [
+    {"key":"VESYNC_EMAIL","label":"VeSync email","kind":"email","required":true},
+    {"key":"VESYNC_PASSWORD","label":"VeSync password","kind":"password","required":true},
+    {"key":"VESYNC_COUNTRY","label":"Account country code (default DE)","kind":"text","required":false}
+  ]
+}

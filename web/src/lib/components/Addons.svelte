@@ -7,6 +7,7 @@
 	import { toast } from '$lib/toast.svelte';
 
 	type Field = { key: string; label: string; kind: string; required: boolean; saved: boolean; value: string | null };
+	const account = $derived(Object.values(hub.entities).find(e => e.integration === 'vesync' && e.unique_id === 'account'));
 	let editing = $state('');
 	let draft = $state<Record<string, string>>({});
 	let error = $state('');
@@ -95,6 +96,9 @@
 			</div>
 		</div>
 			<p class="mt-2 text-sm text-muted [overflow-wrap:anywhere]">{addon.id === 'homekit' ? 'Share selected devices with Apple Home and Siri.' : addon.description}</p>
+		{#if addon.id === 'vesync' && addon.enabled}
+			<p role="status" class="mt-2 text-sm font-medium">{account ? hub.states[account.id]?.v ?? 'Connecting…' : 'Connecting…'}</p>
+		{/if}
 		{#if addon.id === 'sigenergy'}
 			<div class="mt-3"><HouseEditor /></div>
 		{/if}
