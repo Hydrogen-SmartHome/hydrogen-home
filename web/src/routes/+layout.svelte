@@ -82,12 +82,13 @@
 		};
 	});
 
-	function exitKiosk() {
+	function exitKiosk(settings = false) {
 		sessionStorage.removeItem('h2.kiosk');
 		ui.kiosk = false;
 		wakeLock?.release();
 		wakeLock = null;
-		if (page.url.searchParams.has('kiosk')) goto('/', { replaceState: true });
+		if (settings) goto('/settings', { replaceState: true });
+		else if (page.url.searchParams.has('kiosk')) goto('/', { replaceState: true });
 	}
 
 	function onkeydown(e: KeyboardEvent) {
@@ -113,12 +114,14 @@
 	</div>
 {:else}
 	{#if ui.kiosk}
-		<button
-			class="chrome fixed top-[max(0.75rem,env(safe-area-inset-top))] right-3 z-30 flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-muted opacity-60 transition hover:opacity-100 focus-visible:opacity-100"
-			onclick={exitKiosk}
-		>
-			<Icon name="x" size={15} stroke={2.4} />Exit wall panel
-		</button>
+		<div class="chrome fixed top-[max(0.75rem,env(safe-area-inset-top))] right-3 z-30 flex items-center gap-1 rounded-full">
+			<button class="flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-muted hover:text-ink" onclick={() => exitKiosk()}>
+				<Icon name="x" size={15} stroke={2.4} />Exit wall panel
+			</button>
+			<button class="grid size-9 place-items-center rounded-full bg-surface-2 hover:bg-surface-3" aria-label="Settings" title="Settings" onclick={() => exitKiosk(true)}>
+				<Icon name="settings" size={19} />
+			</button>
+		</div>
 	{/if}
 	{#if !ui.kiosk}
 		<header class="bar sticky top-0 z-30 border-b border-line/60">
@@ -132,7 +135,7 @@
 					aria-label="Main"
 					class="chrome fixed inset-x-0 bottom-0 z-30 flex border-t border-line/60 pb-[env(safe-area-inset-bottom)] sm:static sm:z-auto sm:mr-2 sm:gap-0.5 sm:rounded-full sm:border-0 sm:bg-surface-2/80 sm:p-0.5 sm:pb-0.5 sm:backdrop-filter-none"
 				>
-					{#each [{ href: '/', label: 'Home', icon: 'home' }, { href: '/dashboards', label: 'Dashboards', icon: 'layout' }, { href: '/automations', label: 'Automations', icon: 'bot' }, { href: '/energy', label: 'Energy', icon: 'zap' }, { href: '/settings', label: 'Settings', icon: 'settings' }] as const as t (t.href)}
+					{#each [{ href: '/', label: 'Home', icon: 'home' }, { href: '/dashboards', label: 'Dashboards', icon: 'layout' }, { href: '/automations', label: 'Automations', icon: 'bot' }, { href: '/energy', label: 'Energy', icon: 'zap' }] as const as t (t.href)}
 						{@const current = t.href === '/' ? page.url.pathname === '/' || page.url.pathname.startsWith('/room') : page.url.pathname.startsWith(t.href)}
 						<a
 							href={t.href}
@@ -141,7 +144,7 @@
 								? 'text-accent sm:bg-segment sm:text-ink sm:shadow-[0_1px_3px_rgb(0_0_0/0.12)]'
 								: 'text-muted hover:text-ink'}"
 						>
-							<Icon name={t.icon} size={22} stroke={current ? 2.2 : 1.8} class={t.icon === 'settings' ? 'sm:size-4' : 'sm:hidden'} />
+							<Icon name={t.icon} size={22} stroke={current ? 2.2 : 1.8} class="sm:hidden" />
 							{t.label}
 						</a>
 					{/each}
@@ -175,6 +178,16 @@
 					<span class="hidden lg:inline">Search</span>
 					<kbd class="hidden font-sans text-xs text-faint lg:inline">⌘K</kbd>
 				</button>
+				<a
+					href="/settings"
+					aria-label="Settings"
+					title="Settings"
+					aria-current={page.url.pathname.startsWith('/settings') ? 'page' : undefined}
+					class="flex h-9 shrink-0 items-center gap-2 rounded-full bg-surface-2/80 px-2.5 text-[13px] font-medium transition hover:bg-surface-3 aria-[current=page]:text-accent lg:px-3.5"
+				>
+					<Icon name="settings" size={19} />
+					<span class="hidden lg:inline">Settings</span>
+				</a>
 			</div>
 		</header>
 	{/if}
