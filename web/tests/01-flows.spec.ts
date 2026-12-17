@@ -136,7 +136,7 @@ test('Home shortcuts, activity and room diagnostics', async ({ page }) => {
 		json: { results: [{ entity_id: 'light.missing', ok: false, error: 'Offline' }] }
 	}));
 	await page.route('**/api/history/**', route => route.fulfill({
-		json: { resolution: 'raw', points: [[Date.now() - 3600000, 20], [Date.now(), 21]] }
+		json: { resolution: 'raw', points: [[Date.now() - 3600000, 20], [Date.now() - 1800000, null], [Date.now() - 600000, 21]] }
 	}));
 	await login(page);
 	await page.getByRole('button', { name: 'Add favorites' }).click();
@@ -154,5 +154,13 @@ test('Home shortcuts, activity and room diagnostics', async ({ page }) => {
 	await page.getByRole('button', { name: 'Movie Night' }).click();
 	await expect(page.getByText('light.missing — Offline')).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Room health' })).toBeVisible();
-	await expect(page.getByRole('img', { name: /Temperature history/ }).locator('path')).toHaveCount(2);
+	const paths = page.getByRole('img', { name: /Temperature history/ }).locator('path');
+	await expect(paths).toHaveCount(2);
+	await expect(paths.first()).toHaveAttribute('d', /M.*H.*M.*H600/);
+	const slider = page.getByRole('slider', { name: 'Compare temperatures at time' });
+	await expect(page.getByText('21.0°C', { exact: true })).toHaveCount(2);
+	await slider.fill('1420');
+	await expect(page.getByText('No reading', { exact: true })).toHaveCount(2);
+	await slider.fill('1395');
+	await expect(page.getByText('20.0°C', { exact: true })).toHaveCount(2);
 });
