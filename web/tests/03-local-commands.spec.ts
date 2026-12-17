@@ -37,4 +37,32 @@ test('preview and run a local command on the demo home', async ({ page }) => {
 	await expect(page.getByRole('option', { name: /Set Floor Lamp to 40%/ })).toBeVisible();
 	await box.press('Enter');
 	await expect(page.getByText('Set Floor Lamp to 40% — done')).toBeVisible();
+	await page.keyboard.press('ControlOrMeta+k');
+	await page.getByRole('button', { name: 'Deutsch' }).click();
+	await box.fill('Schalte Floor Lamp aus');
+	await expect(page.getByRole('option', { name: /Floor Lamp ausschalten/ })).toBeVisible();
+	await box.press('Enter');
+	await expect(page.getByText('Floor Lamp ausschalten — erledigt')).toBeVisible();
+	await page.reload();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('Ada');
+	await page.keyboard.press('ControlOrMeta+k');
+	await expect(page.getByRole('button', { name: 'Deutsch' })).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByRole('button', { name: 'Diktieren' })).toBeVisible();
+});
+
+test('German room commands, dimming, decimal temperatures and blinds', () => {
+	const rooms = [{ ...areas[0], name: 'Küche' }, { ...areas[1], name: 'Schlafzimmer' }];
+	const devices = [...entities, { ...entities[0], id: 'blind', name: 'Rollo', kind: 'cover' as const }];
+	const german = (input: string) => localCommand(input, devices, rooms, 'de');
+	expect(german('Schalte bitte das Licht in der Küche aus.')).toMatchObject({
+		service: 'turn_off', targets: [entities[0], entities[2]], title: '2 Lampen ausschalten'
+	});
+	expect(german('Dimme das Küchenlicht auf 35 Prozent')).toMatchObject({ data: { brightness_pct: 35 } });
+	expect(german('Dimme das Licht in der Küche auf 35 Prozent')).toMatchObject({ data: { brightness_pct: 35 } });
+	expect(german('Stelle die Heizung im Schlafzimmer auf 21,5 Grad')).toMatchObject({
+		service: 'set_temperature', data: { temperature: 21.5 }, title: 'Radiator auf 21,5 °C'
+	});
+	expect(german('Öffne das Rollo in der Küche')).toMatchObject({ service: 'open' });
+	expect(german('Mach alle Lampen an')).toMatchObject({ service: 'turn_on', targets: entities.slice(0, 3) });
+	expect(german('Schalte Lamp an')).toContain('Mehrere Geräte');
 });

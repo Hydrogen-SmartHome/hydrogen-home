@@ -4,7 +4,7 @@
 	import { ui, openControls, setTheme, getTheme } from '$lib/ui.svelte';
 	import { areaIcon, entityIcon, isActive, stateLabel, toggleable } from '$lib/format';
 	import LocalSpeech from './LocalSpeech.svelte';
-	import { localCommand } from '$lib/localCommands';
+	import { localCommand, locales, type Language } from '$lib/localCommands';
 	import { toast } from '$lib/toast.svelte';
 	import { fuzzy } from '$lib/fuzzy';
 	import type { IconName } from '$lib/icons';
@@ -24,16 +24,27 @@
 	let input = $state<HTMLInputElement>();
 	let query = $state('');
 	let active = $state(0);
+	function preferredLanguage(): Language {
+		if (typeof navigator === 'undefined') return 'en';
+		try {
+			const stored = localStorage.getItem('h2.commandLanguage');
+			if (stored === 'de' || stored === 'en') return stored;
+		} catch { /* Browser storage is optional. */ }
+		return navigator.language.startsWith('de') ? 'de' : 'en';
+	}
+	let language = $state<Language>(preferredLanguage());
+	const de = $derived(language === 'de');
 	let spoken = $state(false);
-	const command = $derived(localCommand(query, Object.values(hub.entities), hub.areas));
+	const command = $derived(localCommand(query, Object.values(hub.entities), hub.areas, language));
 
 	function reply(text: string) {
 		toast(text);
 		if (!spoken || !window.speechSynthesis) return;
-		const voice = speechSynthesis.getVoices().find(v => v.localService && v.lang.startsWith('en'));
+		const voice = speechSynthesis.getVoices().find(v => v.localService && v.lang.toLowerCase().startsWith(language));
 		if (!voice) return;
 		const message = new SpeechSynthesisUtterance(text);
 		message.voice = voice;
+		message.lang = voice.lang;
 		speechSynthesis.speak(message);
 	}
 
@@ -49,7 +60,7 @@
 	const close = () => (ui.palette = false);
 
 	const items = $derived.by<Item[]>(() => {
-		const areaName = (id: string | null) => hub.areas.find((a) => a.id === id)?.name ?? 'No room';
+		const areaName = (id: string | null) => hub.areas.find((a) => a.id === id)?.name ?? (de ? 'Kein Raum' : 'No room');
 		const out: Item[] = [];
 		for (const e of Object.values(hub.entities)) {
 			if (e.hidden) continue;
@@ -61,7 +72,7 @@
 				icon: hub.deviceBrand(e) ?? entityIcon(e, s),
 				title: e.name,
 				detail: `${areaName(e.area)} · ${stateLabel(e, s)}`,
-				hint: can ? (on ? 'Turn off' : 'Turn on') : 'Open',
+				hint: de ? (can ? (on ? 'Ausschalten' : 'Einschalten') : 'Öffnen') : can ? (on ? 'Turn off' : 'Turn on') : 'Open',
 				keywords: `${areaName(e.area)} ${e.kind.replace('_', ' ')} ${e.device_class ?? ''}`,
 				run: () => {
 					if (can) hub.call(e.kind, on ? 'turn_off' : 'turn_on', e.id, {}, { v: on ? 'off' : 'on' });
@@ -70,17 +81,17 @@
 			});
 		}
 		for (const a of hub.areas) {
-			out.push({ id: `area:${a.id}`, icon: areaIcon(a.name, a.icon), title: a.name, detail: 'Room', hint: 'Go', run: () => goto(`/room/${a.id}`) });
+			out.push({ id: `area:${a.id}`, icon: areaIcon(a.name, a.icon), title: a.name, detail: de ? 'Raum' : 'Room', hint: de ? 'Öffnen' : 'Go', run: () => goto(`/room/${a.id}`) });
 		}
 		const lightsOn = Object.values(hub.entities).filter((e) => e.kind === 'light' && hub.states[e.id]?.v === 'on').map((e) => e.id);
 		if (lightsOn.length) {
-			out.push({ id: 'act:lights-off', icon: 'moon', title: 'Turn off all lights', detail: `${lightsOn.length} on`, hint: 'Run', keywords: 'everything night', run: () => hub.call('light', 'turn_off', lightsOn, {}, { v: 'off' }) });
+			out.push({ id: 'act:lights-off', icon: 'moon', title: de ? 'Alle Lichter ausschalten' : 'Turn off all lights', detail: `${lightsOn.length} ${de ? "an" : "on"}`, hint: de ? 'Ausführen' : 'Run', keywords: 'everything night', run: () => hub.call('light', 'turn_off', lightsOn, {}, { v: 'off' }) });
 		}
 		out.push(
-			{ id: 'nav:home', icon: 'home', title: 'Home', detail: 'All rooms', hint: 'Go', run: () => goto('/') },
-			{ id: 'nav:automations', icon: 'bot', title: 'Automations', detail: 'Page', hint: 'Go', run: () => goto('/automations') },
-			{ id: 'nav:settings', icon: 'settings', title: 'Settings', detail: 'Rooms, devices, account', hint: 'Go', run: () => goto('/settings') },
-			{ id: 'act:theme', icon: 'moon', title: 'Switch theme', detail: `Now: ${getTheme()}`, hint: 'Run', keywords: 'dark light mode appearance', run: () => setTheme(getTheme() === 'dark' ? 'light' : getTheme() === 'light' ? 'system' : 'dark') }
+			{ id: 'nav:home', icon: 'home', title: de ? 'Zuhause' : 'Home', detail: de ? 'Alle Räume' : 'All rooms', hint: de ? 'Öffnen' : 'Go', run: () => goto('/') },
+			{ id: 'nav:automations', icon: 'bot', title: de ? 'Automationen' : 'Automations', detail: de ? 'Seite' : 'Page', hint: de ? 'Öffnen' : 'Go', run: () => goto('/automations') },
+			{ id: 'nav:settings', icon: 'settings', title: de ? 'Einstellungen' : 'Settings', detail: de ? 'Räume, Geräte, Konto' : 'Rooms, devices, account', hint: de ? 'Öffnen' : 'Go', run: () => goto('/settings') },
+			{ id: 'act:theme', icon: 'moon', title: de ? 'Design wechseln' : 'Switch theme', detail: de ? ({ dark: 'Dunkel', light: 'Hell', system: 'System' })[getTheme()] : getTheme(), hint: de ? 'Ausführen' : 'Run', keywords: 'dark light mode appearance', run: () => setTheme(getTheme() === 'dark' ? 'light' : getTheme() === 'light' ? 'system' : 'dark') }
 		);
 		return out;
 	});
@@ -95,9 +106,9 @@
 				return [room, e.name].filter(Boolean).join(' · ');
 			}).join(', ');
 			return [{
-				id: 'local-command', icon: entityIcon(targets[0]), title, detail, hint: 'Run',
+				id: 'local-command', icon: entityIcon(targets[0]), title, detail, hint: de ? 'Ausführen' : 'Run',
 				run: async () => {
-					if (await hub.call(targets[0].kind, service, targets.map(e => e.id), data)) reply(title + ' — done');
+					if (await hub.call(targets[0].kind, service, targets.map(e => e.id), data)) reply(title + (de ? ' — erledigt' : ' — done'));
 				}
 			}];
 		}
@@ -141,8 +152,8 @@
 			bind:value={query}
 			oninput={() => (active = 0)}
 			onkeydown={key}
-			placeholder="Search or type a command"
-			class="h-14 w-full bg-transparent text-[20px] outline-none placeholder:text-faint"
+			placeholder={de ? 'Suchen oder Befehl eingeben' : 'Search or type a command'}
+			class="h-14 min-w-0 w-full bg-transparent text-[20px] outline-none placeholder:text-faint"
 			role="combobox"
 			aria-expanded="true"
 			aria-controls="palette-list"
@@ -150,13 +161,23 @@
 			aria-autocomplete="list"
 		/>
 		{#if ui.palette}
-			<LocalSpeech transcript={text => { query = text; active = 0; input?.focus(); }} />
+			{#key language}<LocalSpeech {language} transcript={text => { query = text; active = 0; input?.focus(); }} />{/key}
 		{/if}
 		<kbd class="hidden rounded-md border border-line px-1.5 py-0.5 text-xs text-muted sm:block">esc</kbd>
 	</div>
 	<div class="flex flex-wrap justify-between gap-2 px-4 pt-3 text-xs text-muted">
-		<span>Try “Turn off the kitchen lights”</span>
-		<label><input type="checkbox" bind:checked={spoken} /> Speak replies locally</label>
+		<div role="group" aria-label={de ? 'Befehlssprache' : 'Command language'} class="flex rounded-lg bg-surface-2 p-0.5">
+			{#each ['en', 'de'] as const as code}
+				<button class="rounded-md px-2 py-1 aria-pressed:bg-surface aria-pressed:text-ink"
+					lang={code} aria-pressed={language === code} onclick={() => {
+						language = code;
+						try { localStorage.setItem('h2.commandLanguage', language); } catch { /* Session only. */ }
+						input?.focus();
+					}}>{code === 'de' ? 'Deutsch' : 'English'}</button>
+			{/each}
+		</div>
+		<span>{de ? 'Beispiel „Schalte das Licht in der Küche aus“' : 'Try “Turn off the kitchen lights”'}</span>
+		<label><input type="checkbox" bind:checked={spoken} /> {de ? 'Antworten lokal vorlesen' : 'Speak replies locally'}</label>
 	</div>
 	<ul id="palette-list" role="listbox" aria-label="Results" class="max-h-[50vh] overflow-y-auto p-2">
 		{#each results as r, i (r.id)}
@@ -180,7 +201,7 @@
 				{#if i === active && r.hint}<span class="text-xs font-medium text-accent-ink/85">{r.hint} ↵</span>{/if}
 			</li>
 		{:else}
-			<li class="px-3 py-8 text-center text-sm text-muted">{typeof command === 'string' ? command : 'Nothing matches “' + query + '”'}</li>
+			<li class="px-3 py-8 text-center text-sm text-muted">{typeof command === 'string' ? command : de ? 'Keine Treffer für „' + query + '“' : 'Nothing matches “' + query + '”'}</li>
 		{/each}
 	</ul>
 </dialog>
