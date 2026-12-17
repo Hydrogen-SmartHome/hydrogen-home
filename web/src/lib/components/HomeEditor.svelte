@@ -3,6 +3,7 @@
 	import { toast } from '$lib/toast.svelte';
 	import { emptyLayout, ordered, sections, type Layout } from '$lib/homeLayout';
 	import Icon from './Icon.svelte';
+	import LayoutList from './LayoutList.svelte';
 	import Sheet from './Sheet.svelte';
 
 	let { layout = $bindable(), storageKey }: { layout: Layout; storageKey: string } = $props();
@@ -16,11 +17,6 @@
 			rooms: ordered(value.rooms, hub.areas.map(a => a.id)),
 			hidden: [...value.hidden]
 		};
-	}
-
-	function move(ids: string[], index: number, step: number) {
-		const next = index + step;
-		[ids[index], ids[next]] = [ids[next], ids[index]];
 	}
 
 	function save() {
@@ -40,30 +36,29 @@
 </button>
 
 {#snippet rows(group: 'sections' | 'rooms', names: Record<string,string>)}
-	<ul class="divide-y divide-line rounded-2xl bg-surface-2 px-3">
-		{#each draft[group] as id, i (id)}
-			{@const key = group + ':' + id}
-			{@const label = names[id]}
-			<li class="flex min-h-13 items-center gap-1">
-				<label class="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-sm font-medium">
-					<input type="checkbox" class="size-5 shrink-0 accent-accent" checked={!draft.hidden.includes(key)}
-						onchange={e => draft.hidden = e.currentTarget.checked ? draft.hidden.filter(k => k !== key) : [...draft.hidden, key]}/>
-					<span class="[overflow-wrap:anywhere]">{label}</span>
-				</label>
-				{#each [-1,1] as step}
-					<button class="grid size-11 shrink-0 place-items-center text-accent disabled:opacity-20"
-						aria-label={'Move ' + label + (step < 0 ? ' up' : ' down')}
-						disabled={i + step < 0 || i + step >= draft[group].length}
-						onclick={() => move(draft[group], i, step)}>
-						<Icon name={step < 0 ? 'arrow-up' : 'arrow-down'} size={18}/>
-					</button>
-				{/each}
-			</li>
-		{/each}
-	</ul>
+	{@const shown = draft[group].filter(id => !draft.hidden.includes(group + ':' + id))}
+	{@const removed = draft[group].filter(id => draft.hidden.includes(group + ':' + id))}
+	<LayoutList ids={shown} {names}
+		reorder={ids => {
+			let i = 0;
+			draft[group] = draft[group].map(id => shown.includes(id) ? ids[i++] : id);
+		}}
+		remove={id => draft.hidden = [...draft.hidden, group + ':' + id]}/>
+	{#if removed.length}
+		<div class="mt-3 flex flex-wrap gap-2">
+			{#each removed as id (id)}
+				<button class="flex min-h-11 items-center gap-1 rounded-full bg-accent-soft px-3 text-sm font-medium text-accent"
+					aria-label={'Add back ' + names[id]}
+					onclick={() => draft.hidden = draft.hidden.filter(key => key !== group + ':' + id)}>
+					<Icon name="plus" size={16}/> {names[id]}
+				</button>
+			{/each}
+		</div>
+	{/if}
 {/snippet}
 
 <Sheet bind:open title="Edit dashboard" subtitle="Your Home layout in this browser">
+	<p class="mb-4 text-sm text-muted">Drag the handles to reorder. The trash button removes an item from Home only. Tap + to add it back.</p>
 	<h3 class="mb-2 font-semibold">Sections</h3>
 	{@render rows('sections', sections)}
 	<p class="mt-2 text-xs text-muted">Add-on cards appear when their devices report data.</p>
