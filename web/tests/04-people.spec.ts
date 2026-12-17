@@ -37,6 +37,13 @@ test('dashboard asks who is here, greets them and returns after the idle time', 
 	await page.getByRole('button', { name: 'Not Jonas?' }).click();
 	await expect(picker).toBeVisible();
 
+	// The sticky header opens the picker from other pages too.
+	await picker.getByRole('button', { name: /^Mia/ }).click();
+	await page.getByRole('link', { name: 'Settings', exact: true }).first().click();
+	await expect(page).toHaveURL(/\/settings/);
+	await page.getByRole('button', { name: 'Switch person' }).click();
+	await expect(picker).toBeVisible();
+
 	// A fresh dashboard must ask again even before the idle timeout.
 	await picker.getByRole('button', { name: /^Mia/ }).click();
 	await expect(picker).toBeHidden();

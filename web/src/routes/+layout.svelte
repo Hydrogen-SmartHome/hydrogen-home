@@ -127,6 +127,17 @@
 						</a>
 					{/each}
 				</nav>
+				{#if household.enabled && household.current}
+					<button
+						class="flex h-9 shrink-0 items-center gap-2 rounded-full bg-accent/10 px-1 text-[13px] font-semibold text-accent transition hover:bg-accent/20 lg:pr-3"
+						aria-label="Switch person"
+						title="Switch person"
+						onclick={() => household.reset()}
+					>
+						<span class="grid size-7 place-items-center rounded-full bg-accent text-white">{Array.from(household.current.name.trim())[0]?.toUpperCase()}</span>
+						<span class="hidden lg:inline">Switch person</span>
+					</button>
+				{/if}
 				<a
 					href="/people"
 					class="flex h-9 items-center gap-1.5 rounded-full bg-surface-2/80 px-3 text-[13px] font-medium transition hover:bg-surface-3 {page.url.pathname.startsWith('/people') ? 'text-ink' : 'text-muted'}"
