@@ -96,16 +96,16 @@ test.describe.serial('core flows', () => {
 	test('command palette finds and controls any entity', async ({ page }) => {
 		await login(page);
 		await page.keyboard.press('ControlOrMeta+k');
-		const box = page.getByRole('combobox');
+		const box = page.getByRole('dialog').getByRole('combobox');
 		await expect(box).toBeFocused();
 		await box.fill('coffee');
-		await expect(page.getByRole('option', { name: /Coffee Machine/ })).toHaveAttribute('aria-selected', 'true');
+		await expect(page.getByRole('option', { name: /^Coffee Machine Kitchen/ })).toHaveAttribute('aria-selected', 'true');
 		await page.keyboard.press('Enter');
 		await page.goto('/room/kitchen');
 		await expect(page.getByRole('button', { name: /^Coffee Machine, On/ })).toBeVisible();
 
 		await page.keyboard.press('ControlOrMeta+k');
-		await page.getByRole('combobox').fill('bedrm');
+		await page.getByRole('dialog').getByRole('combobox').fill('bedrm');
 		await page.keyboard.press('Enter');
 		await expect(page).toHaveURL('/room/bedroom');
 	});

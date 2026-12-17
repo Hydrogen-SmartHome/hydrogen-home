@@ -3,6 +3,9 @@
 	import { hub } from '$lib/hub.svelte';
 	import { ui, openControls, setTheme, getTheme } from '$lib/ui.svelte';
 	import { areaIcon, entityIcon, isActive, stateLabel, toggleable } from '$lib/format';
+	import LocalSpeech from './LocalSpeech.svelte';
+	import { localCommand } from '$lib/localCommands';
+	import { toast } from '$lib/toast.svelte';
 	import { fuzzy } from '$lib/fuzzy';
 	import type { IconName } from '$lib/icons';
 	import Icon from './Icon.svelte';
@@ -21,6 +24,18 @@
 	let input = $state<HTMLInputElement>();
 	let query = $state('');
 	let active = $state(0);
+	let spoken = $state(false);
+	const command = $derived(localCommand(query, Object.values(hub.entities), hub.areas));
+
+	function reply(text: string) {
+		toast(text);
+		if (!spoken || !window.speechSynthesis) return;
+		const voice = speechSynthesis.getVoices().find(v => v.localService && v.lang.startsWith('en'));
+		if (!voice) return;
+		const message = new SpeechSynthesisUtterance(text);
+		message.voice = voice;
+		speechSynthesis.speak(message);
+	}
 
 	$effect(() => {
 		if (ui.palette && !dialog.open) {
@@ -70,7 +85,22 @@
 		return out;
 	});
 
-	const results = $derived.by(() => {
+	const results = $derived.by<Item[]>(() => {
+		const request = command;
+		if (typeof request === 'string') return [];
+		if (request) {
+			const { targets, title, service, data } = request;
+			const detail = targets.map(e => {
+				const room = hub.areas.find(a => a.id === e.area)?.name;
+				return [room, e.name].filter(Boolean).join(' · ');
+			}).join(', ');
+			return [{
+				id: 'local-command', icon: entityIcon(targets[0]), title, detail, hint: 'Run',
+				run: async () => {
+					if (await hub.call(targets[0].kind, service, targets.map(e => e.id), data)) reply(title + ' — done');
+				}
+			}];
+		}
 		if (!query.trim()) {
 			// Without a query: things that are on first, then rooms.
 			return items.filter((i) => i.id.startsWith('act:') || i.id.startsWith('area:') || (hub.entities[i.id] && isActive(hub.entities[i.id], hub.states[i.id]))).slice(0, 12);
@@ -78,7 +108,7 @@
 		return items
 			.map((i) => ({ i, s: Math.max(fuzzy(query, i.title), fuzzy(query, `${i.title} ${i.keywords ?? ''}`) - 50) }))
 			.filter((x) => x.s >= 0)
-			.sort((a, b) => b.s - a.s)
+			.sort((a, b) => b.s - a.s || a.i.title.length - b.i.title.length)
 			.slice(0, 12)
 			.map((x) => x.i);
 	});
@@ -111,7 +141,7 @@
 			bind:value={query}
 			oninput={() => (active = 0)}
 			onkeydown={key}
-			placeholder="Search devices, rooms and actions"
+			placeholder="Search or type a command"
 			class="h-14 w-full bg-transparent text-[20px] outline-none placeholder:text-faint"
 			role="combobox"
 			aria-expanded="true"
@@ -119,7 +149,14 @@
 			aria-activedescendant={results[active] ? `pal-${results[active].id}` : undefined}
 			aria-autocomplete="list"
 		/>
+		{#if ui.palette}
+			<LocalSpeech transcript={text => { query = text; active = 0; input?.focus(); }} />
+		{/if}
 		<kbd class="hidden rounded-md border border-line px-1.5 py-0.5 text-xs text-muted sm:block">esc</kbd>
+	</div>
+	<div class="flex flex-wrap justify-between gap-2 px-4 pt-3 text-xs text-muted">
+		<span>Try “Turn off the kitchen lights”</span>
+		<label><input type="checkbox" bind:checked={spoken} /> Speak replies locally</label>
 	</div>
 	<ul id="palette-list" role="listbox" aria-label="Results" class="max-h-[50vh] overflow-y-auto p-2">
 		{#each results as r, i (r.id)}
@@ -143,7 +180,7 @@
 				{#if i === active && r.hint}<span class="text-xs font-medium text-accent-ink/85">{r.hint} ↵</span>{/if}
 			</li>
 		{:else}
-			<li class="px-3 py-8 text-center text-sm text-muted">Nothing matches “{query}”</li>
+			<li class="px-3 py-8 text-center text-sm text-muted">{typeof command === 'string' ? command : 'Nothing matches “' + query + '”'}</li>
 		{/each}
 	</ul>
 </dialog>
