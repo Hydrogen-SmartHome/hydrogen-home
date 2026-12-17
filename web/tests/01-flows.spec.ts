@@ -129,3 +129,30 @@ test.describe.serial('core flows', () => {
 		expect(overflow).toBeLessThanOrEqual(0);
 	});
 });
+
+test('Home shortcuts, activity and room diagnostics', async ({ page }) => {
+	await page.route('**/api/scenes', route => route.fulfill({ json: [{ id: 'movie', name: 'Movie Night' }] }));
+	await page.route('**/api/scenes/movie/apply', route => route.fulfill({
+		json: { results: [{ entity_id: 'light.missing', ok: false, error: 'Offline' }] }
+	}));
+	await page.route('**/api/history/**', route => route.fulfill({
+		json: { resolution: 'raw', points: [[Date.now() - 3600000, 20], [Date.now(), 21]] }
+	}));
+	await login(page);
+	await page.getByRole('button', { name: 'Add favorites' }).click();
+	await page.getByRole('checkbox', { name: /Floor Lamp/ }).check();
+	await page.getByRole('checkbox', { name: /Kitchen Lights/ }).check();
+	await page.getByLabel('Move Kitchen Lights up').click();
+	await page.getByRole('dialog').getByLabel('Close').click();
+	await page.reload();
+	const tiles = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Favorites' }) });
+	await expect(tiles.getByRole('button', { name: /tap to toggle/ }).first()).toHaveAccessibleName(/Kitchen Lights/);
+	await tiles.getByRole('button', { name: /Floor Lamp,/ }).click();
+	await expect(page.getByText(/Floor Lamp turned/)).toBeVisible();
+	await page.getByLabel('Filter activity by room').selectOption({ label: 'Kitchen' });
+	await expect(page.getByText(/Floor Lamp turned/)).toHaveCount(0);
+	await page.getByRole('button', { name: 'Movie Night' }).click();
+	await expect(page.getByText('light.missing — Offline')).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Room health' })).toBeVisible();
+	await expect(page.getByRole('img', { name: /Temperature history/ }).locator('path')).toHaveCount(2);
+});

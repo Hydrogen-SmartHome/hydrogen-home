@@ -44,6 +44,13 @@ class Hub {
 	private ws: WebSocket | null = null;
 	private seq = 0;
 	private waiters = new Map<number, (r: Result) => void>();
+	private changes = new Set<(id: string, state: EntityState) => void>();
+
+	onChange(listener: (id: string, state: EntityState) => void) {
+		this.changes.add(listener);
+		return () => { this.changes.delete(listener); };
+	}
+
 	private listeners = new Set<Listener>();
 	private regTimer: ReturnType<typeof setTimeout> | null = null;
 	private retry = 500;
@@ -135,7 +142,12 @@ class Hub {
 						delete this.states[id];
 						continue;
 					}
-					this.confirmed[id] = applyDiff(this.confirmed[id], d);
+					const previous = this.confirmed[id];
+					const next = applyDiff(previous, d);
+					this.confirmed[id] = next;
+					if (previous && previous.v !== next.v) {
+						for (const listener of this.changes) listener(id, next);
+					}
 					if (!this.pending.has(id)) this.states[id] = this.confirmed[id];
 				}
 				break;

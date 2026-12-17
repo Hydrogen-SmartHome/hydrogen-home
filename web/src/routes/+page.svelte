@@ -3,6 +3,8 @@
 	import EntityTile from '$lib/components/EntityTile.svelte';
 	import { ui, openControls } from '$lib/ui.svelte';
 	import { greeting, roomSummary } from '$lib/format';
+	import HomeShortcuts from '$lib/components/HomeShortcuts.svelte';
+	import HomeInsights from '$lib/components/HomeInsights.svelte';
 	import Horizon from '$lib/components/Horizon.svelte';
 	import type { Entity } from '$lib/types';
 	import RoomCard from '$lib/components/RoomCard.svelte';
@@ -94,6 +96,8 @@
 	</div>
 {/if}
 
+<HomeShortcuts {visible} />
+
 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
 	<h2 class="text-2xl font-bold tracking-tight">{category || (term ? 'Results' : 'Rooms')}</h2>
 {#if visible.length || query}
@@ -141,6 +145,8 @@
 	</a>
 {/if}
 
+
+<HomeInsights {visible} />
 
 <style>
 	:global(.wallpaper:has(main .dashboard-marker)) { --wallpaper: var(--bg); }
