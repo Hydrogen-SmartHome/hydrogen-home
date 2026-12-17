@@ -151,6 +151,7 @@ pub fn router(app: AppState) -> Router {
         .route("/addons", get(crate::addons::list))
         .route("/addons/{id}", put(crate::addons::toggle))
         .route("/health", get(rest::health))
+        .route("/house/{file}", get(house_asset))
         .route("/openapi.json", get(|| async { ([(header::CONTENT_TYPE, "application/json")], OPENAPI) }))
         .route("/onboarding", get(rest::onboarding_status))
         .route("/onboarding/user", post(rest::onboarding_user))
@@ -223,4 +224,33 @@ pub fn router(app: AppState) -> Router {
         .fallback(move |uri, headers| crate::web::serve(dev_dir.clone(), uri, headers))
         .layer(middleware::from_fn_with_state(app.clone(), count_and_harden))
         .with_state(app)
+}
+
+/// Keep household geometry outside the public web bundle.
+async fn house_asset(
+    State(app): State<AppState>,
+    _: CurrentUser,
+    axum::extract::Path(file): axum::extract::Path<String>,
+) -> Result<Response, ApiError> {
+    let mime = match file.as_str() {
+        "house.json" => "application/json",
+        "house.webp" => "image/webp",
+        "house.glb" => "model/gltf-binary",
+        _ => return Err(ApiError::not_found("unknown asset")),
+    };
+    let bytes = match tokio::fs::read(app.config.data_dir.join(&file)).await {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound && file == "house.json" => {
+            return Ok(Json(serde_json::Value::Null).into_response());
+        }
+        Err(_) => return Err(ApiError::not_found("asset unavailable")),
+    };
+    Ok((
+        [
+            (header::CONTENT_TYPE, mime),
+            (header::CACHE_CONTROL, "private, no-store"),
+        ],
+        bytes,
+    )
+        .into_response())
 }

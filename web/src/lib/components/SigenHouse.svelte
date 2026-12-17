@@ -1,6 +1,19 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { hub } from '$lib/hub.svelte';
 	let {home=false}:{home?:boolean}=$props();
+	let model = $state<{ credit: string; paths: string[] } | null>(null);
+	onMount(() => {
+		const controller = new AbortController();
+		fetch('/api/house/house.json', { signal: controller.signal })
+			.then(response => response.ok ? response.json() : null)
+			.then(data => {
+				if (Array.isArray(data?.paths) && data.paths.length === 6 &&
+					data.paths.every((path: unknown) => typeof path === 'string')) model = data;
+			})
+			.catch(() => { model = null; });
+		return () => controller.abort();
+	});
 	const devices=$derived(Object.values(hub.entities).filter(e=>e.integration==='local:sigenergy'));
 	const values=$derived<Record<string,unknown>>(hub.connected ? Object.fromEntries(devices.map(e=>[e.unique_id,hub.states[e.id]?.v])) : {});
 	const number=(key:string)=>typeof values[key]==='number'?values[key] as number:null;
@@ -32,13 +45,14 @@
 				<div class="text-right"><span>Home</span><strong>{watts('home')}</strong></div>
 			</div>
 			<div class="relative">
-				<img width="1280" height="1280" src="/assets/sigen-home.webp" alt="Solar home with rooftop panels, a garage charger and battery" />
+				<img width="1280" height="1280" src={model ? '/api/house/house.webp' : '/assets/sigen-home.webp'} onerror={() => model = null} alt="Home with solar panels and battery"  />
 				<svg class="absolute inset-0 size-full" viewBox="0 0 1280 1280" fill="none" stroke-linecap="round" aria-hidden="true">
-					{#each paths as path}
+					{#each paths as path, i}
+						{@const d = model?.paths[i] ?? path.d}
 						{#if path.power}
-							<path d={path.d} stroke="#15272b" stroke-width="14" opacity=".8"/>
-							<path d={path.d} stroke="#63f5d5" stroke-width="6" opacity=".55"/>
-							<path d={path.d} stroke="#baffee" stroke-width="10" stroke-dasharray="34 92" class="flow" class:reverse={path.power<0}/>
+							<path {d} stroke="#15272b" stroke-width="14" opacity=".8"/>
+							<path {d} stroke="#63f5d5" stroke-width="6" opacity=".55"/>
+							<path {d} stroke="#baffee" stroke-width="10" stroke-dasharray="34 92" class="flow" class:reverse={path.power<0}/>
 						{/if}
 					{/each}
 				</svg>
@@ -53,6 +67,12 @@
 				<h2 class="text-2xl font-bold tracking-tight">Sigenergy</h2>
 				<p class="text-sm text-[#76e6d6]">{online ? (label('status')==='—'?'Live':label('status')) : devices.length?'Readings unavailable':'Connect your system'}</p>
 			</header>
+			{#if model}
+				<div class="text-xs text-slate-300">
+					<a href="/api/house/house.glb" download="house.glb">Download 3D house (.glb)</a>
+					{model.credit}
+				</div>
+			{/if}
 			{#if online}
 				<div class="panel">
 					<span>Battery level</span><strong>{soc===null?'—':soc+'%'}</strong>

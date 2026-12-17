@@ -2852,6 +2852,49 @@
     ]
    }
   },
+  "/api/house/{file}": {
+   "get": {
+    "summary": "Get private energy dashboard house assets",
+    "tags": [
+     "system"
+    ],
+    "responses": {
+     "200": {
+      "description": "Power flow paths and attribution (null when absent), rendered image or 3D model",
+      "content": {
+       "application/json": {},
+       "image/webp": {},
+       "model/gltf-binary": {}
+      }
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "file",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "house.json",
+        "house.webp",
+        "house.glb"
+       ]
+      }
+     }
+    ]
+   }
+  },
   "/api/health": {
    "get": {
     "summary": "Liveness and version",
