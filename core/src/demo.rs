@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Result;
+use chrono::TimeZone;
 use serde_json::{json, Map, Value};
 
 use crate::integration::{announce, report_state, Announcement, StateReport};
@@ -53,6 +54,11 @@ fn home() -> Vec<Spec> {
         s("Bedroom", "b_bedside", "Bedside Lamp", Light, None, None, dim_caps, json!("off"), json!({"brightness": 60})),
         s("Bedroom", "b_temp", "Temperature", Sensor, Some("temperature"), Some("°C"), json!({}), json!(19.6), json!({})),
         s("Bedroom", "b_window", "Window", BinarySensor, Some("window"), None, json!({}), json!("on"), json!({})),
+        s("Utility Room", "u_grid", "Grid Import", Sensor, Some("energy"), Some("kWh"), json!({}), json!(18342.6), json!({})),
+        s("Utility Room", "u_export", "Grid Export", Sensor, Some("energy"), Some("kWh"), json!({}), json!(4121.3), json!({})),
+        s("Utility Room", "u_solar", "Solar Production", Sensor, Some("energy"), Some("kWh"), json!({}), json!(9876.5), json!({})),
+        s("Kitchen", "k_coffee_energy", "Coffee Machine Energy", Sensor, Some("energy"), Some("Wh"), json!({}), json!(51200), json!({})),
+        s("Hallway", "h_phone", "Phone on Wi-Fi", BinarySensor, Some("presence"), None, json!({}), json!("on"), json!({})),
     ]
 }
 
@@ -86,6 +92,7 @@ pub async fn setup(app: &Arc<App>) -> Result<()> {
             report_state(app, NAME, sp.uid, StateReport { value: sp.value.clone(), attributes: sp.attrs.as_object().cloned(), replace: true })?;
         }
     }
+    seed_energy(app).await?;
     let mut rx = app.hub.register(NAME);
     let a = app.clone();
     tokio::spawn(async move {
@@ -171,6 +178,52 @@ fn handle(app: &App, cmd: &Command) -> Result<(), String> {
     report_state(app, NAME, &e.unique_id, StateReport { value, attributes: Some(a), replace: false }).map_err(|e| e.to_string())
 }
 
+/// Point the energy dashboard at the demo meters and give them a week of readings,
+/// the first time the demo home is created.
+async fn seed_energy(app: &App) -> Result<()> {
+    if crate::db::kv_get(&app.db, "energy.config").await?.is_some() {
+        return Ok(());
+    }
+    let cfg = crate::energy::EnergyConfig {
+        grid_import: vec!["sensor.utility_room_grid_import".into()],
+        grid_export: vec!["sensor.utility_room_grid_export".into()],
+        solar: vec!["sensor.utility_room_solar_production".into()],
+        devices: vec!["sensor.kitchen_coffee_machine_energy".into()],
+        price: Some(0.32),
+        export_price: Some(0.08),
+        currency: Some("EUR".into()),
+        ..Default::default()
+    };
+    if cfg.grid_import.iter().chain(&cfg.devices).any(|id| app.registry.entity(id).is_none()) {
+        return Ok(());
+    }
+    crate::db::kv_set_json(&app.db, "energy.config", &cfg).await?;
+    // Hourly readings for the past 7 days, ending at the current values.
+    let now = crate::util::now_ms() / crate::history::B1H * crate::history::B1H;
+    let hours = 7 * 24;
+    let mut tx = app.db.begin().await?;
+    for (id, per_hour) in [
+        ("sensor.utility_room_grid_import", [0.25, 0.2, 0.18, 0.18, 0.2, 0.3, 0.6, 0.8, 0.5, 0.2, 0.1, 0.05, 0.05, 0.08, 0.1, 0.2, 0.4, 0.9, 1.1, 1.0, 0.8, 0.6, 0.4, 0.3]),
+        ("sensor.utility_room_grid_export", [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.1, 0.4, 0.9, 1.3, 1.5, 1.2, 0.8, 0.3, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+        ("sensor.utility_room_solar_production", [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.05, 0.3, 0.8, 1.4, 2.0, 2.4, 2.6, 2.3, 1.8, 1.1, 0.5, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+        ("sensor.kitchen_coffee_machine_energy", [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 30.0, 60.0, 20.0, 0.0, 0.0, 0.0, 15.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+    ] {
+        let Some(cur) = app.states.get(id).and_then(|s| s.value.as_f64()) else { continue };
+        sqlx::query("INSERT OR IGNORE INTO history_keys (entity_id) VALUES (?)").bind(id).execute(&mut *tx).await?;
+        let eid: i64 = sqlx::query_scalar("SELECT id FROM history_keys WHERE entity_id = ?").bind(id).fetch_one(&mut *tx).await?;
+        let usage = |ts: i64| per_hour[chrono::Local.timestamp_millis_opt(ts).single().map_or(0, |t| chrono::Timelike::hour(&t)) as usize];
+        let total: f64 = (1..=hours).map(|h| usage(now - h * crate::history::B1H)).sum();
+        let mut v = cur - total;
+        for h in (1..=hours).rev() {
+            let ts = now - h * crate::history::B1H;
+            v += usage(ts);
+            sqlx::query("INSERT OR IGNORE INTO history_raw (eid, ts, num) VALUES (?, ?, ?)").bind(eid).bind(ts).bind((v * 1000.0).round() / 1000.0).execute(&mut *tx).await?;
+        }
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
 /// Gentle random walk on sensors so graphs have something to show.
 async fn simulate(app: Arc<App>) {
     let mut tick = tokio::time::interval(Duration::from_secs(30));
@@ -192,6 +245,21 @@ async fn simulate(app: Arc<App>) {
             let Some(cur) = app.states.get(&e.id).and_then(|s| s.value.as_f64()) else { continue };
             let next = ((cur + (rnd() - 0.5) * 0.3) * 10.0).round() / 10.0;
             let _ = report_state(&app, NAME, uid, StateReport { value: json!(next), attributes: None, replace: false });
+        }
+        // Meters count up: a base load from the grid, solar by day, some of it sold.
+        let hour = chrono::Timelike::hour(&chrono::Local::now());
+        let sun = if (8..18).contains(&hour) { 0.02 + rnd() * 0.02 } else { 0.0 };
+        let load = 0.004 + rnd() * 0.006 + app.states.get("switch.kitchen_coffee_machine").map_or(0.0, |s| if s.value == json!("on") { 0.011 } else { 0.0 });
+        let bump = |uid: &str, by: f64| {
+            let Some(e) = app.registry.entity_by_unique(NAME, uid) else { return };
+            let Some(cur) = app.states.get(&e.id).and_then(|s| s.value.as_f64()) else { return };
+            let _ = report_state(&app, NAME, uid, StateReport { value: json!(((cur + by) * 1000.0).round() / 1000.0), attributes: None, replace: false });
+        };
+        bump("u_solar", sun);
+        bump("u_grid", (load - sun).max(0.0));
+        bump("u_export", (sun - load).max(0.0));
+        if app.states.get("switch.kitchen_coffee_machine").is_some_and(|s| s.value == json!("on")) {
+            bump("k_coffee_energy", 11.0);
         }
         if rnd() < 0.15 {
             let on = rnd() < 0.5;
