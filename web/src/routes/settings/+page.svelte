@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
+	import type { IconName } from '$lib/icons';
 	import { get, post, put, patch, del, ApiError } from '$lib/api';
 	import { hub } from '$lib/hub.svelte';
 	import { getTheme, setTheme, type Theme } from '$lib/ui.svelte';
@@ -121,156 +123,239 @@
 		location.href = '/login';
 	}
 	const field = 'h-11 rounded-xl bg-surface-2 px-3 outline-none focus:ring-2 focus:ring-accent';
+
+	// iOS-style: a short list of categories, each with its own page. The URL hash picks one,
+	// so /settings#rooms and /settings#devices keep working as deep links.
+	type Section = { id: string; label: string; icon: IconName; tint: string; value?: string; admin?: boolean };
+	const groups = $derived(
+		(<Section[][]>[
+			[{ id: 'general', label: 'General', icon: 'settings', tint: '#8e8e93', value: theme === 'system' ? 'Automatic' : theme === 'light' ? 'Light' : 'Dark' }],
+			[
+				{ id: 'rooms', label: 'Rooms', icon: 'home', tint: '#ff9500', value: String(hub.areas.length) },
+				{ id: 'devices', label: 'Devices', icon: 'plug', tint: '#007aff', value: String(hub.devices.length) }
+			],
+			[
+				{ id: 'addons', label: 'Add-ons', icon: 'sparkles', tint: '#af52de', admin: true },
+				{ id: 'backup', label: 'Backup', icon: 'shield', tint: '#34c759', admin: true }
+			],
+			[
+				{ id: 'account', label: 'Account', icon: 'key', tint: '#5856d6', value: hub.user?.username },
+				{ id: 'tokens', label: 'API tokens', icon: 'zap', tint: '#ff2d55', value: String(tokens.length) }
+			]
+		])
+			.map((g) => g.filter((x) => !x.admin || admin))
+			.filter((g) => g.length)
+	);
+	const sections = $derived(groups.flat());
+	const picked = $derived(sections.find((x) => `#${x.id}` === page.url.hash) ?? null);
+	/** Wide screens always show a page; phones show the list until one is picked. */
+	const shown = $derived(picked ?? sections[0]);
 </script>
 
 <svelte:head><title>Settings · Hydrogen</title></svelte:head>
 
-<h1 class="mb-6 pt-2 large-title">Settings</h1>
-
-<div class="flex flex-col gap-6">
-	<section class="rounded-[24px] bg-surface p-5 shadow-card sm:p-6" aria-labelledby="s-look">
-		<h2 id="s-look" class="text-[20px] leading-6 font-bold tracking-tight">Appearance</h2>
-		<div class="mt-4 flex rounded-[9px] bg-surface-2 p-0.5" role="radiogroup" aria-label="Theme">
-			{#each [['system', 'Automatic', 'monitor'], ['light', 'Light', 'sun'], ['dark', 'Dark', 'moon']] as const as [v, l, i] (v)}
-				<button
-					role="radio"
-					aria-checked={theme === v}
-					class="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[7px] text-[13px] font-semibold transition {theme === v ? 'bg-segment text-ink shadow-[0_3px_8px_rgb(0_0_0/0.12),0_1px_1px_rgb(0_0_0/0.04)]' : 'text-ink'}"
-					onclick={() => {
-						theme = v;
-						setTheme(v);
-					}}><Icon name={i} size={16} />{l}</button
-				>
-			{/each}
-		</div>
-		<a href="/?kiosk" class="mt-4 inline-flex items-center gap-2 text-sm font-medium text-accent"><Icon name="maximize" size={16} />Open wall-panel (kiosk) mode</a>
+{#snippet card(title: string, body: import('svelte').Snippet, note = '')}
+	<section class="rounded-[20px] bg-surface p-4 shadow-card sm:p-5">
+		{#if title}<h3 class="mb-3 text-[15px] font-semibold">{title}</h3>{/if}
+		{@render body()}
+		{#if note}<p class="mt-3 text-[13px] text-muted">{note}</p>{/if}
 	</section>
+{/snippet}
 
-	<section id="rooms" class="rounded-[24px] bg-surface p-5 shadow-card sm:p-6" aria-labelledby="s-rooms">
-		<h2 id="s-rooms" class="text-[20px] leading-6 font-bold tracking-tight">Rooms</h2>
-		<ul class="mt-3 divide-y divide-line">
-			{#each hub.areas as a (a.id)}
-				<li class="flex items-center gap-3 py-2.5">
-					<span class="grid size-9 place-items-center rounded-xl bg-surface-2 text-muted"><Icon name={areaIcon(a.name, a.icon)} size={18} /></span>
-					{#if editing === a.id}
-						<form class="flex flex-1 gap-2" onsubmit={(e) => (e.preventDefault(), renameRoom(a.id))}>
-							<!-- svelte-ignore a11y_autofocus -->
-							<input bind:value={editName} aria-label="Room name" class="{field} flex-1" autofocus />
-							<button class="rounded-full bg-accent px-4 text-sm font-medium text-accent-ink">Save</button>
-						</form>
-					{:else}
-						<span class="flex-1 font-medium">{a.name}</span>
-						<span class="text-sm text-muted">{hub.entitiesIn(a.id).length} devices</span>
-						{#if admin}
-							<button class="grid size-9 place-items-center rounded-full text-muted hover:bg-surface-2" aria-label="Rename {a.name}" onclick={() => ((editing = a.id), (editName = a.name))}><Icon name="pencil" size={16} /></button>
-							<button class="grid size-9 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-alert" aria-label="Delete {a.name}" onclick={() => deleteRoom(a.id, a.name)}><Icon name="trash" size={16} /></button>
-						{/if}
-					{/if}
-				</li>
+<div class="grid gap-6 md:grid-cols-[17rem_1fr] md:items-start lg:gap-10">
+	<nav aria-label="Settings sections" class="md:sticky md:top-20 {picked ? 'hidden md:block' : ''}">
+		<h1 class="mb-5 pt-2 large-title">Settings</h1>
+		<div class="flex flex-col gap-5">
+			{#each groups as g, gi (gi)}
+				<ul class="overflow-hidden rounded-[14px] bg-surface shadow-card">
+					{#each g as x (x.id)}
+						{@const on = shown?.id === x.id}
+						<li class="border-line [&:not(:last-child)>a>span:last-child]:border-b">
+							<a
+								href="#{x.id}"
+								aria-current={picked?.id === x.id ? 'page' : undefined}
+								class="flex items-center gap-3 pl-3.5 transition {on ? 'md:bg-accent md:text-accent-ink' : 'hover:bg-surface-2'}"
+							>
+								<span class="grid size-[30px] shrink-0 place-items-center rounded-[8px] text-white" style="background: {x.tint}">
+									<Icon name={x.icon} size={17} stroke={2.2} />
+								</span>
+								<span class="flex min-h-12 flex-1 items-center gap-2 border-line pr-3">
+									<span class="flex-1 text-[17px]">{x.label}</span>
+									{#if x.value}<span class="text-[15px] tabular {on ? 'md:text-accent-ink/80' : 'text-muted'}">{x.value}</span>{/if}
+									<Icon name="chevron-right" size={16} stroke={2.4} class={on ? 'md:text-accent-ink/70' : 'text-faint'} />
+								</span>
+							</a>
+						</li>
+					{/each}
+				</ul>
 			{/each}
-		</ul>
-		{#if admin}
-			<form class="mt-3 flex gap-2" onsubmit={addRoom}>
-				<input bind:value={newRoom} placeholder="New room" aria-label="New room name" class="{field} flex-1" />
-				<button class="flex items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-medium text-accent-ink"><Icon name="plus" size={16} />Add</button>
-			</form>
-		{/if}
-	</section>
-
-	<section id="devices" class="rounded-[24px] bg-surface p-5 shadow-card sm:p-6" aria-labelledby="s-devices">
-		<div class="flex items-center justify-between gap-3">
-			<h2 id="s-devices" class="text-[20px] leading-6 font-bold tracking-tight">Devices <span class="text-muted tabular">{hub.devices.length}</span></h2>
-			<input bind:value={filter} placeholder="Filter" aria-label="Filter devices" class="{field} h-9 w-40 text-sm" />
+			<p class="text-center text-xs text-muted">Hydrogen {hub.config?.version}</p>
 		</div>
-		<ul class="mt-3 divide-y divide-line">
-			{#each devices as d (d.id)}
-				{@const brand = brandIcon(d.manufacturer, d.integration, d.model, d.name)}
-				<li class="flex flex-wrap items-center gap-3 py-3">
-					{#if brand}<Icon name={brand} size={22} />{/if}
-					<div class="min-w-0 flex-1">
-						{#if admin}
-							<input
-								value={d.name}
-								aria-label="Device name"
-								class="w-full truncate rounded-lg bg-transparent font-medium outline-none focus:bg-surface-2 focus:px-2"
-								onchange={(e) => renameDevice(d.id, (e.currentTarget as HTMLInputElement).value)}
-							/>
-						{:else}<span class="font-medium">{d.name}</span>{/if}
-						<div class="truncate text-xs text-muted">
-							{[d.manufacturer, d.model].filter(Boolean).join(' · ') || 'Unknown model'} · {d.integration}{hub.offline[d.integration] ? ' · offline' : ''}
+	</nav>
+
+	{#if shown}
+		<div class="min-w-0 {picked ? '' : 'hidden md:block'}">
+			<a href="/settings" class="-ml-1.5 inline-flex h-9 items-center gap-0.5 pr-2 text-[17px] text-accent md:hidden"><Icon name="chevron-left" size={24} stroke={2.4} />Settings</a>
+			<h2 class="mb-5 pt-1 large-title md:pt-2">{shown.label}</h2>
+			<div class="flex flex-col gap-5">
+				{#if shown.id === 'general'}
+					{#snippet appearance()}
+						<div class="flex rounded-[9px] bg-surface-2 p-0.5" role="radiogroup" aria-label="Theme">
+							{#each [['system', 'Automatic', 'monitor'], ['light', 'Light', 'sun'], ['dark', 'Dark', 'moon']] as const as [v, l, i] (v)}
+								<button
+									role="radio"
+									aria-checked={theme === v}
+									class="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[7px] text-[13px] font-semibold transition {theme === v ? 'bg-segment text-ink shadow-[0_3px_8px_rgb(0_0_0/0.12),0_1px_1px_rgb(0_0_0/0.04)]' : 'text-ink'}"
+									onclick={() => {
+										theme = v;
+										setTheme(v);
+									}}><Icon name={i} size={16} />{l}</button
+								>
+							{/each}
 						</div>
-					</div>
-					<select
-						aria-label="Room for {d.name}"
-						value={d.area_id ?? ''}
-						disabled={!admin}
-						onchange={(e) => moveDevice(d.id, (e.currentTarget as HTMLSelectElement).value)}
-						class="h-10 rounded-xl bg-surface-2 px-3 text-sm"
-					>
-						<option value="">No room</option>
-						{#each hub.areas as a (a.id)}<option value={a.id}>{a.name}</option>{/each}
-					</select>
-				</li>
-			{:else}
-				<li class="py-6 text-center text-sm text-muted">No devices yet. Start an integration, or plug in a Zigbee2MQTT, Tasmota or ESPHome device.</li>
-			{/each}
-		</ul>
-	</section>
-
-	{#if admin}
-		<Marketplace />
-		<Addons />
-		<section class="rounded-[24px] bg-surface p-5 shadow-card sm:p-6" aria-labelledby="s-backup">
-			<h2 id="s-backup" class="text-[20px] leading-6 font-bold tracking-tight">Backup</h2>
-			<p class="mt-1 text-sm text-muted">One file with your rooms, devices, automations, scenes, users and history.</p>
-			<div class="mt-4 flex flex-wrap gap-2">
-				<a href="/api/backup" download class="flex h-11 items-center gap-2 rounded-full bg-accent px-4 text-sm font-medium text-accent-ink"><Icon name="arrow-down" size={16} />Download backup</a>
-				<label class="flex h-11 cursor-pointer items-center gap-2 rounded-xl bg-surface-2 px-4 text-sm font-medium focus-within:ring-2 focus-within:ring-accent">
-					<Icon name="arrow-up" size={16} />{restoring ? 'Restoring…' : 'Restore from file'}
-					<input type="file" accept=".h2backup,application/gzip" class="sr-only" disabled={restoring} onchange={restore} />
-				</label>
+					{/snippet}
+					{@render card('Appearance', appearance, 'Automatic follows your device’s light or dark setting.')}
+					{#snippet kiosk()}
+						<a href="/?kiosk" class="flex items-center gap-2 text-[15px] font-medium text-accent"><Icon name="maximize" size={16} />Open wall-panel mode</a>
+					{/snippet}
+					{@render card('Wall panel', kiosk, 'A big clock and your rooms, with the screen kept awake. Good for a tablet on the wall.')}
+				{:else if shown.id === 'rooms'}
+					{#snippet rooms()}
+						<ul class="divide-y divide-line">
+							{#each hub.areas as a (a.id)}
+								<li class="flex items-center gap-3 py-2.5">
+									<span class="grid size-9 place-items-center rounded-xl bg-surface-2 text-muted"><Icon name={areaIcon(a.name, a.icon)} size={18} /></span>
+									{#if editing === a.id}
+										<form class="flex flex-1 gap-2" onsubmit={(e) => (e.preventDefault(), renameRoom(a.id))}>
+											<!-- svelte-ignore a11y_autofocus -->
+											<input bind:value={editName} aria-label="Room name" class="{field} flex-1" autofocus />
+											<button class="rounded-full bg-accent px-4 text-sm font-medium text-accent-ink">Save</button>
+										</form>
+									{:else}
+										<span class="flex-1 font-medium">{a.name}</span>
+										<span class="text-sm text-muted">{hub.entitiesIn(a.id).length} devices</span>
+										{#if admin}
+											<button class="grid size-9 place-items-center rounded-full text-muted hover:bg-surface-2" aria-label="Rename {a.name}" onclick={() => ((editing = a.id), (editName = a.name))}><Icon name="pencil" size={16} /></button>
+											<button class="grid size-9 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-alert" aria-label="Delete {a.name}" onclick={() => deleteRoom(a.id, a.name)}><Icon name="trash" size={16} /></button>
+										{/if}
+									{/if}
+								</li>
+							{:else}
+								<li class="py-4 text-center text-sm text-muted">No rooms yet.</li>
+							{/each}
+						</ul>
+						{#if admin}
+							<form class="mt-3 flex gap-2" onsubmit={addRoom}>
+								<input bind:value={newRoom} placeholder="New room" aria-label="New room name" class="{field} flex-1" />
+								<button class="flex items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-medium text-accent-ink"><Icon name="plus" size={16} />Add</button>
+							</form>
+						{/if}
+					{/snippet}
+					{@render card('', rooms, 'Deleting a room keeps its devices; they move to “without a room”.')}
+				{:else if shown.id === 'devices'}
+					<input bind:value={filter} placeholder="Search devices" aria-label="Filter devices" class="{field} w-full bg-surface shadow-card" />
+					{#snippet deviceList()}
+						<ul class="divide-y divide-line">
+							{#each devices as d (d.id)}
+								{@const brand = brandIcon(d.manufacturer, d.integration, d.model, d.name)}
+								<li class="flex flex-wrap items-center gap-3 py-3">
+									{#if brand}<Icon name={brand} size={22} />{/if}
+									<div class="min-w-0 flex-1">
+										{#if admin}
+											<input
+												value={d.name}
+												aria-label="Device name"
+												class="w-full truncate rounded-lg bg-transparent font-medium outline-none focus:bg-surface-2 focus:px-2"
+												onchange={(e) => renameDevice(d.id, (e.currentTarget as HTMLInputElement).value)}
+											/>
+										{:else}<span class="font-medium">{d.name}</span>{/if}
+										<div class="truncate text-xs text-muted">
+											{[d.manufacturer, d.model].filter(Boolean).join(' · ') || 'Unknown model'} · {d.integration}{hub.offline[d.integration] ? ' · offline' : ''}
+										</div>
+									</div>
+									<select
+										aria-label="Room for {d.name}"
+										value={d.area_id ?? ''}
+										disabled={!admin}
+										onchange={(e) => moveDevice(d.id, (e.currentTarget as HTMLSelectElement).value)}
+										class="h-10 rounded-xl bg-surface-2 px-3 text-sm"
+									>
+										<option value="">No room</option>
+										{#each hub.areas as a (a.id)}<option value={a.id}>{a.name}</option>{/each}
+									</select>
+								</li>
+							{:else}
+								<li class="py-6 text-center text-sm text-muted">{filter ? `Nothing matches “${filter}”.` : 'No devices yet. Enable an add-on, or plug in a Zigbee2MQTT, Tasmota or ESPHome device.'}</li>
+							{/each}
+						</ul>
+					{/snippet}
+					{@render card('', deviceList, admin ? 'Tap a name to rename it.' : '')}
+				{:else if shown.id === 'addons'}
+					<Addons />
+					<Marketplace />
+				{:else if shown.id === 'backup'}
+					{#snippet backup()}
+						<div class="flex flex-wrap gap-2">
+							<a href="/api/backup" download class="flex h-11 items-center gap-2 rounded-full bg-accent px-4 text-sm font-medium text-accent-ink"><Icon name="arrow-down" size={16} />Download backup</a>
+							<label class="flex h-11 cursor-pointer items-center gap-2 rounded-full bg-surface-2 px-4 text-sm font-medium focus-within:ring-2 focus-within:ring-accent">
+								<Icon name="arrow-up" size={16} />{restoring ? 'Restoring…' : 'Restore from file'}
+								<input type="file" accept=".h2backup,application/gzip" class="sr-only" disabled={restoring} onchange={restore} />
+							</label>
+						</div>
+					{/snippet}
+					{@render card('', backup, 'One file with your rooms, devices, automations, scenes, users and history. Restoring replaces everything and restarts Hydrogen.')}
+				{:else if shown.id === 'account'}
+					{#snippet who()}
+						<div class="flex items-center gap-3">
+							<span class="grid size-12 place-items-center rounded-full bg-accent text-lg font-semibold text-accent-ink">{(hub.user?.display_name ?? '?').slice(0, 1).toUpperCase()}</span>
+							<div>
+								<div class="font-semibold">{hub.user?.display_name}</div>
+								<div class="text-sm text-muted">{hub.user?.username}{admin ? ' · administrator' : ''}</div>
+							</div>
+						</div>
+					{/snippet}
+					{@render card('', who)}
+					{#snippet password()}
+						<form class="grid gap-2" onsubmit={changePassword}>
+							<input type="password" bind:value={pw.current} placeholder="Current password" aria-label="Current password" autocomplete="current-password" required class={field} />
+							<input type="password" bind:value={pw.next} placeholder="New password" aria-label="New password" autocomplete="new-password" minlength="8" required class={field} />
+							<button class="h-11 rounded-full bg-surface-2 px-4 text-sm font-medium">Change password</button>
+						</form>
+					{/snippet}
+					{@render card('Password', password, 'At least 8 characters. You’ll be signed out everywhere.')}
+					<button class="h-12 rounded-[14px] bg-surface text-[17px] text-alert shadow-card" onclick={signOut}>Sign out</button>
+				{:else if shown.id === 'tokens'}
+					{#if newToken}
+						<div class="rounded-[20px] bg-ok-soft p-4 text-sm" role="status">
+							<div class="font-medium text-ok">Copy this token now. It won't be shown again.</div>
+							<code class="mt-1 block break-all select-all">{newToken}</code>
+						</div>
+					{/if}
+					{#snippet tokenList()}
+						{#if tokens.length}
+							<ul class="mb-3 divide-y divide-line">
+								{#each tokens as t (t.id)}
+									<li class="flex items-center gap-3 py-2.5 text-sm">
+										<Icon name="key" size={16} class="text-muted" />
+										<span class="flex-1 font-medium">{t.name}</span>
+										<span class="text-muted">{t.last_used_at ? `used ${relativeTime(t.last_used_at)}` : 'never used'}</span>
+										<button
+											class="grid size-8 place-items-center rounded-full text-muted hover:text-alert"
+											aria-label="Revoke {t.name}"
+											onclick={() => attempt(async () => { await del(`/auth/tokens/${t.id}`); tokens = tokens.filter((x) => x.id !== t.id); })}
+										><Icon name="trash" size={15} /></button>
+									</li>
+								{/each}
+							</ul>
+						{/if}
+						<form class="flex gap-2" onsubmit={createToken}>
+							<input bind:value={tokenName} placeholder="Token name, e.g. Wall tablet" aria-label="Token name" class="{field} flex-1" />
+							<button class="rounded-full bg-accent px-4 text-sm font-medium text-accent-ink">Create</button>
+						</form>
+					{/snippet}
+					{@render card('', tokenList, 'For scripts and other apps. Send the header Authorization: Bearer <token>.')}
+				{/if}
 			</div>
-		</section>
+		</div>
 	{/if}
-
-	<section class="rounded-[24px] bg-surface p-5 shadow-card sm:p-6" aria-labelledby="s-account">
-		<h2 id="s-account" class="text-[20px] leading-6 font-bold tracking-tight">Account</h2>
-		<p class="mt-1 text-sm text-muted">Signed in as {hub.user?.username}{admin ? ' (admin)' : ''}</p>
-		<form class="mt-4 grid gap-2 sm:grid-cols-[1fr_1fr_auto]" onsubmit={changePassword}>
-			<input type="password" bind:value={pw.current} placeholder="Current password" aria-label="Current password" autocomplete="current-password" required class={field} />
-			<input type="password" bind:value={pw.next} placeholder="New password" aria-label="New password" autocomplete="new-password" minlength="8" required class={field} />
-			<button class="rounded-xl bg-surface-2 px-4 text-sm font-medium">Change password</button>
-		</form>
-
-		<h3 class="mt-6 font-semibold">API tokens</h3>
-		<p class="text-sm text-muted">For scripts and other apps: send <code class="rounded bg-surface-2 px-1">Authorization: Bearer &lt;token&gt;</code>.</p>
-		{#if newToken}
-			<div class="mt-3 rounded-2xl bg-ok-soft p-3 text-sm" role="status">
-				<div class="font-medium text-ok">Copy this token now. It won't be shown again.</div>
-				<code class="mt-1 block break-all select-all">{newToken}</code>
-			</div>
-		{/if}
-		<ul class="mt-3 divide-y divide-line">
-			{#each tokens as t (t.id)}
-				<li class="flex items-center gap-3 py-2.5 text-sm">
-					<Icon name="key" size={16} class="text-muted" />
-					<span class="flex-1 font-medium">{t.name}</span>
-					<span class="text-muted">{t.last_used_at ? `used ${relativeTime(t.last_used_at)}` : 'never used'}</span>
-					<button
-						class="grid size-8 place-items-center rounded-full text-muted hover:text-alert"
-						aria-label="Revoke {t.name}"
-						onclick={() => attempt(async () => { await del(`/auth/tokens/${t.id}`); tokens = tokens.filter((x) => x.id !== t.id); })}
-					><Icon name="trash" size={15} /></button>
-				</li>
-			{/each}
-		</ul>
-		<form class="mt-2 flex gap-2" onsubmit={createToken}>
-			<input bind:value={tokenName} placeholder="Token name, e.g. Wall tablet" aria-label="Token name" class="{field} flex-1" />
-			<button class="rounded-xl bg-surface-2 px-4 text-sm font-medium">Create</button>
-		</form>
-
-		<button class="mt-6 flex items-center gap-2 text-sm font-medium text-alert" onclick={signOut}><Icon name="log-out" size={16} />Sign out</button>
-	</section>
-
-	<p class="text-center text-xs text-muted">Hydrogen {hub.config?.version}</p>
 </div>
